@@ -1,37 +1,43 @@
-# Simon256px ASCII Art
+# 256px — Unified Visual & ASCII Engine
 
-> **Démo en ligne** : https://simon256px.github.io/simon256px-ascii-art/  
-> **Soutenir le projet** : https://ko-fi.com/simon256px
+> **Live Studio**: https://simon256px.github.io/simon256px-ascii-art/  
+> **Support the project**: https://ko-fi.com/simon256px
 
-Studio créatif web + CLI combinant :
-- Le moteur ASCII de **leo-code-art.vercel.app** (IBM Plex Mono Medium, palette Leo Mint 128 niveaux, dither spatial, bloom bicouche).
-- Les couches et effets visuels de **Pryzm** (médias, dégradés animés, masques Bento/Mosaic/Circle, Optics, Glass Distortion, Light, Waves, Pixelate, Halftone, Plaid, Film Grain, ratios, Aléatoire, Undo/Redo).
-- Les réglages, palettes rétro, algorithmes de dithering et effets de **Grainrad.com** (Floyd-Steinberg, Atkinson, Stucki, Sierra, GameBoy, CGA, PICO-8, C64, Cyberpunk, Risograph, Sepia, Newspaper, prétraitement Hue/Gamma/Sharpen, Pixel Sort, Edge Detection Sobel/Prewitt/Laplacian, Contour, Crosshatch, Threshold/Duotone, VHS Tape, CRT Scanlines, Courbure CRT, Phosphor, Glitch).
-- La direction artistique de **simoncourtois.com** (fond `#0A0A0C`, encre `#E9E9E4`, accent vermillon `#D84122`, police JetBrains Mono, grain subtil).
+**256px** is a zero-dependency, real-time creative visual engine that unifies procedural shaders, optical glass refraction, glitch geometry, halftones, error-diffusion dithering, Unicode Braille & ASCII typography, and analog CRT/VHS post-processing inside a single deterministic canvas pipeline (`engine-256px.js`).
 
-## Nouveautés principales
+## Unified 5-Stage Pipeline
 
-### 1. Page « Mes créations » (IndexedDB)
-- Cliquez sur **Sauvegarder** (ou `Ctrl+S`) dans le Studio pour enregistrer votre création dans l'archive locale du navigateur (`simon256px_ascii_studio_db`).
-- Chaque carte conserve :
-  - l'aperçu rendu haute qualité,
-  - le média source complet (image, GIF, vidéo ou mode Dégradé),
-  - l'intégralité des réglages actifs.
-- Ouvrez l'onglet **MES CRÉATIONS** pour parcourir vos cartes, filtrer par type, renommer, supprimer, exporter les réglages en JSON ou cliquer sur `↗` pour reprendre exactement où vous vous êtes arrêté.
+Every module runs in deterministic order on the live canvas and stacks cleanly in any combination:
 
-### 2. Persistance automatique des réglages
-- Tous vos paramètres sont enregistrés automatiquement dans `localStorage` à chaque modification (**AUTO-SAVE**).
-- À la réouverture de l'application, vos derniers réglages et votre dernière création/source sont restaurés automatiquement.
-- Le bouton **Reset** permet de revenir aux valeurs par défaut à tout moment.
+1. **Source Layer** — Uploaded Media (MP4, WebM, animated GIF via `gif-decoder.js`, PNG/JPG/WebP), Procedural Gradients (Aurora, Linear, Radial, Conic), Geometric Patterns (Grid, Dots, Stripes, Cross, Checker, Rings), and Animated Organic Blobs.
+2. **Pre-Processing** — Brightness, Contrast, Saturation, Hue, Gamma, Sharpness, Invert, and Duotone Threshold.
+3. **Geometry & Optics** — Chromatic Aberration / Barrel / Prism Optics, Animated Waves (Ripple, Sine H/V, Swirl, Drift), Fluted / Mosaic / Frosted Glass, Pixelate (Square, Mosaic, Diamond), Tartan Plaid, and Luminance-Threshold Pixel Sorting.
+4. **Stylization & Quantization** — Edge Detection (Sobel, Prewitt, Laplacian, Contour Isolines, Crosshatch), Halftone Screening (Mono, Color, CMYK), Error-Diffusion & Ordered Dither (Floyd-Steinberg, Bayer 4×4, Atkinson, Stucki, Sierra across 10 retro palettes), and Real-Time ASCII & 2×4 Braille with dual-layer screen bloom.
+5. **Post-FX & Analog** — Volumetric Light (God Rays, Glow, Iridescence, Caustics), CRT Monitor (Scanlines, RGB Phosphor, Curvature, Vignette, Glitch), VHS Tape (Tracking Jitter, Chroma Bleed, Tape Noise, Head Switch), and Analog Film Grain.
 
-### 3. Lancement rapide
-- **Interface web** : double-cliquez sur `start.bat` (lance le serveur local sur `http://localhost:8765`).
-- **Ligne de commande Python** :
-  ```bash
-  python ascii_convert.py samples/test.png --out rendu.png --palette leo-mint
-  python ascii_convert.py samples/test.mp4 --out rendu.mp4 --palette original-rgb
-  ```
+## Features
 
-## Soutenir
+- **12 Curated Editorial Looks** in the **INDEX** gallery (live-rendered previews).
+- **My Work (IndexedDB)** — Save, search, open, rename, duplicate, export JSON, and delete creations locally with zero backend.
+- **Full Export Drawer** — High-resolution PNG, scalable SVG, plain-text ASCII (.txt), standalone HTML, WebM video loops, and portable JSON presets.
+- **Undo / Redo** history stack and 2-way synced slider + numeric inputs.
 
-Si cet outil vous est utile, vous pouvez soutenir le projet sur [Ko-fi](https://ko-fi.com/simon256px).
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Space` | Play / Pause animation |
+| `R` | Randomize look |
+| `E` | Toggle Export drawer |
+| `Ctrl+S` | Save current look to My Work |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo |
+
+## Run Locally
+
+Double-click `start.bat` on Windows, or serve the folder with any static HTTP server:
+
+```bash
+python3 -m http.server 8765
+```
+
+Then open `http://localhost:8765/`.
