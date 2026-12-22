@@ -122,7 +122,7 @@
     ],
     dither: [
       { key: "algorithm", label: "Algorithm", type: "seg", options: ["floyd", "bayer4", "atkinson", "stucki", "sierra"] },
-      { key: "palette", label: "Palette", type: "select", options: Object.keys(Engine.PALETTES) },
+      { key: "palette", label: "Palette", type: "select", options: ["custom", ...Object.keys(Engine.PALETTES)] },
       { key: "scale", label: "Pixel Scale", type: "range", min: 1, max: 5, step: 1 },
       { key: "strength", label: "Strength", type: "range", min: 0.2, max: 1.5, step: 0.05 },
     ],
@@ -168,6 +168,41 @@
       { key: "chromaBleed", label: "Chroma Bleed", type: "range", min: 0, max: 1.4, step: 0.02 },
       { key: "tapeNoise", label: "Tape Noise", type: "range", min: 0, max: 1, step: 0.02 },
       { key: "headSwitch", label: "Head Switch", type: "range", min: 0, max: 1, step: 0.02 },
+    ],
+    gradientMap: [
+      { key: "c1", label: "Shadow Stop", type: "color" },
+      { key: "c2", label: "Mid-Dark Stop", type: "color" },
+      { key: "c3", label: "Mid-Light Stop", type: "color" },
+      { key: "c4", label: "Highlight Stop", type: "color" },
+      { key: "intensity", label: "Intensity", type: "range", min: 0, max: 1, step: 0.01 },
+      { key: "contrast", label: "Contrast", type: "range", min: 0.4, max: 2.2, step: 0.02 },
+      { key: "invert", label: "Invert Ramp", type: "toggle" },
+    ],
+    woodcut: [
+      { key: "density", label: "Line Density", type: "range", min: 18, max: 120, step: 1 },
+      { key: "waviness", label: "Waviness", type: "range", min: 0, max: 1.4, step: 0.02 },
+      { key: "angle", label: "Angle", type: "range", min: -90, max: 90, step: 1 },
+      { key: "crosshatch", label: "Cross-Hatch", type: "range", min: 0, max: 1, step: 0.02 },
+      { key: "inkColor", label: "Ink Color", type: "color" },
+      { key: "paperColor", label: "Paper Color", type: "color" },
+    ],
+    jpegGlitch: [
+      { key: "blockSize", label: "Block Size", type: "range", min: 4, max: 32, step: 2 },
+      { key: "crush", label: "DCT Crush", type: "range", min: 0.05, max: 1, step: 0.02 },
+      { key: "chromaCrush", label: "Chroma Bleed", type: "range", min: 0, max: 1, step: 0.02 },
+      { key: "slices", label: "Glitch Slices", type: "range", min: 1, max: 32, step: 1 },
+      { key: "shift", label: "Byte Shift", type: "range", min: 0, max: 1, step: 0.02 },
+      { key: "animate", label: "Animate Seed", type: "toggle" },
+    ],
+    flare: [
+      { key: "centerX", label: "Anchor X", type: "range", min: 0, max: 1, step: 0.01 },
+      { key: "centerY", label: "Anchor Y", type: "range", min: 0, max: 1, step: 0.01 },
+      { key: "anamorphic", label: "Anamorphic Streak", type: "range", min: 0, max: 1.4, step: 0.02 },
+      { key: "ghosts", label: "Chromatic Ghosts", type: "range", min: 0, max: 1.2, step: 0.02 },
+      { key: "starburst", label: "Starburst Rays", type: "range", min: 0, max: 1.2, step: 0.02 },
+      { key: "epsilonGlow", label: "Epsilon Glow", type: "range", min: 0, max: 1.2, step: 0.02 },
+      { key: "particles", label: "Particles", type: "range", min: 0, max: 1.2, step: 0.02 },
+      { key: "color", label: "Tint Color", type: "color" },
     ],
     grain: [
       { key: "mode", label: "Mode", type: "seg", options: ["overlay", "additive"] },
@@ -300,9 +335,92 @@
     $("#stageResReadout").textContent = `${dims.width} × ${dims.height}`;
   }
 
+  // ---- Pipeline Order & Palette Extraction Helpers ----
+  const SOURCE_SET = new Set(Engine.SOURCE_MODULE_IDS || ["gradient", "pattern", "blobs", "media"]);
+  let draggedModuleId = null;
+
+  function getOrderedActiveModules() {
+    const modMap = new Map(Engine.MODULES.map((m) => [m.id, m]));
+    const activeSources = [];
+    for (const id of Engine.SOURCE_MODULE_IDS || ["gradient", "pattern", "blobs", "media"]) {
+      if (state[id] && state[id].enabled && (id !== "media" || !!mediaEl)) {
+        const meta = modMap.get(id);
+        if (meta) activeSources.push(meta);
+      }
+    }
+    const order = Engine.normalizePipelineOrder(state.pipelineOrder);
+    state.pipelineOrder = order;
+    const activeEffects = [];
+    for (const id of order) {
+      if (state[id] && state[id].enabled) {
+        const meta = modMap.get(id);
+        if (meta) activeEffects.push(meta);
+      }
+    }
+    return { activeSources, activeEffects, all: activeSources.concat(activeEffects) };
+  }
+
+  function reorderPipelineModule(fromId, toId) {
+    if (!fromId || !toId || fromId === toId) return;
+    if (SOURCE_SET.has(fromId) || SOURCE_SET.has(toId)) return;
+    const order = Engine.normalizePipelineOrder(state.pipelineOrder);
+    const fromIdx = order.indexOf(fromId);
+    const toIdx = order.indexOf(toId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    order.splice(fromIdx, 1);
+    order.splice(toIdx, 0, fromId);
+    state.pipelineOrder = order;
+    activePresetId = null;
+    pushHistory();
+    syncAllUI();
+    renderNow();
+  }
+
+  function movePipelineModule(modId, delta) {
+    if (SOURCE_SET.has(modId)) return;
+    const { activeEffects } = getOrderedActiveModules();
+    const pos = activeEffects.findIndex((m) => m.id === modId);
+    const targetPos = pos + delta;
+    if (pos === -1 || targetPos < 0 || targetPos >= activeEffects.length) return;
+    reorderPipelineModule(modId, activeEffects[targetPos].id);
+  }
+
+  function applyExtractedPalette(target = "all") {
+    const drawable = getActiveMediaDrawable();
+    const colors = engine.extractPaletteFromMedia(drawable, 5);
+    state.extractedPalette = colors.slice();
+
+    if (target === "all" || target === "gradient") {
+      state.gradient.color1 = colors[0];
+      state.gradient.color2 = colors[2];
+      state.gradient.color3 = colors[3];
+      state.gradient.color4 = colors[4];
+      if (target === "gradient" && !state.gradient.enabled) state.gradient.enabled = true;
+    }
+    if (target === "all" || target === "gradientMap") {
+      state.gradientMap.c1 = colors[0];
+      state.gradientMap.c2 = colors[1];
+      state.gradientMap.c3 = colors[3];
+      state.gradientMap.c4 = colors[4];
+      state.gradientMap.preset = "custom";
+      if (target === "gradientMap" && !state.gradientMap.enabled) state.gradientMap.enabled = true;
+    }
+    if (target === "dither" || (target === "all" && state.dither && state.dither.enabled)) {
+      state.dither.palette = "custom";
+      if (target === "dither" && !state.dither.enabled) state.dither.enabled = true;
+    }
+
+    activePresetId = null;
+    pushHistory();
+    syncAllUI();
+    renderNow();
+    showToast("Palette extracted: " + colors.join(" · "));
+    return colors;
+  }
+
   // ---- Render Top Metadata & 5-Square Swatches ----
   function updateMetaStrip() {
-    const activeMods = Engine.MODULES.filter((m) => state[m.id] && state[m.id].enabled && (m.id !== "media" || !!mediaEl));
+    const { activeSources, activeEffects, all: activeMods } = getOrderedActiveModules();
     $("#metaActiveModules").textContent =
       activeMods.length ? activeMods.map((m) => m.label.toUpperCase()).join(" · ") : "NONE";
     $("#activeCountLabel").textContent = `${activeMods.length} ON`;
@@ -317,7 +435,7 @@
       node.title = hex;
     });
 
-    // Update Active Stack chips
+    // Update Active Stack chips (Source chips fixed + Post-FX chips draggable & reorderable)
     const stackWrap = $("#activeStackChips");
     stackWrap.innerHTML = "";
     if (activeMods.length === 0) {
@@ -326,17 +444,102 @@
       span.textContent = "No active modules";
       stackWrap.appendChild(span);
     } else {
-      activeMods.forEach((m) => {
+      activeSources.forEach((m) => {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "stack-chip" + (selectedModule === m.id ? " selected" : "");
         chip.textContent = m.label;
+        chip.title = "Source stage (always runs first)";
         chip.addEventListener("click", () => {
           selectedModule = m.id;
           renderModuleIndex();
           renderInspector();
           updateMetaStrip();
         });
+        stackWrap.appendChild(chip);
+      });
+
+      activeEffects.forEach((m, idx) => {
+        const isSel = selectedModule === m.id;
+        const chip = document.createElement("div");
+        chip.role = "button";
+        chip.tabIndex = 0;
+        chip.draggable = true;
+        chip.dataset.module = m.id;
+        chip.className = "stack-chip reorderable" + (isSel ? " selected" : "");
+        chip.title = "Drag to reorder effect in GPU pipeline";
+
+        const grip = document.createElement("span");
+        grip.className = "chip-grip";
+        grip.textContent = "⋮⋮";
+        const lbl = document.createElement("span");
+        lbl.textContent = m.label;
+        chip.append(grip, lbl);
+
+        if (isSel && activeEffects.length > 1) {
+          const btnLeft = document.createElement("button");
+          btnLeft.type = "button";
+          btnLeft.className = "chip-move-btn";
+          btnLeft.textContent = "←";
+          btnLeft.title = "Move earlier in pipeline";
+          btnLeft.disabled = idx === 0;
+          btnLeft.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            movePipelineModule(m.id, -1);
+          });
+
+          const btnRight = document.createElement("button");
+          btnRight.type = "button";
+          btnRight.className = "chip-move-btn";
+          btnRight.textContent = "→";
+          btnRight.title = "Move later in pipeline";
+          btnRight.disabled = idx === activeEffects.length - 1;
+          btnRight.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            movePipelineModule(m.id, 1);
+          });
+
+          chip.append(btnLeft, btnRight);
+        }
+
+        chip.addEventListener("click", () => {
+          selectedModule = m.id;
+          renderModuleIndex();
+          renderInspector();
+          updateMetaStrip();
+        });
+
+        chip.addEventListener("dragstart", (ev) => {
+          draggedModuleId = m.id;
+          chip.classList.add("dragging");
+          if (ev.dataTransfer) {
+            ev.dataTransfer.effectAllowed = "move";
+            ev.dataTransfer.setData("text/plain", m.id);
+          }
+        });
+        chip.addEventListener("dragover", (ev) => {
+          if (!draggedModuleId || draggedModuleId === m.id) return;
+          ev.preventDefault();
+          chip.classList.add("drag-over");
+        });
+        chip.addEventListener("dragleave", () => {
+          chip.classList.remove("drag-over");
+        });
+        chip.addEventListener("drop", (ev) => {
+          ev.preventDefault();
+          chip.classList.remove("drag-over");
+          const fromId = draggedModuleId || (ev.dataTransfer && ev.dataTransfer.getData("text/plain"));
+          draggedModuleId = null;
+          if (fromId && fromId !== m.id) {
+            reorderPipelineModule(fromId, m.id);
+          }
+        });
+        chip.addEventListener("dragend", () => {
+          draggedModuleId = null;
+          chip.classList.remove("dragging");
+          $$("#activeStackChips .drag-over").forEach((n) => n.classList.remove("drag-over"));
+        });
+
         stackWrap.appendChild(chip);
       });
     }
@@ -386,7 +589,7 @@
   function renderQuickLooks() {
     const wrap = $("#quickLooksList");
     wrap.innerHTML = "";
-    Engine.PRESETS.slice(0, 8).forEach((preset) => {
+    Engine.PRESETS.forEach((preset) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "look-chip" + (activePresetId === preset.id ? " active" : "");
@@ -432,6 +635,72 @@
 
     head.append(titleWrap, masterToggle);
     body.appendChild(head);
+
+    // Studio AAA Inspector Actions: Auto Palette Extraction & Gradient Map Presets
+    if (modMeta.id === "media") {
+      const row = document.createElement("div");
+      row.className = "insp-action-row";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "insp-action-btn";
+      btn.id = "btnExtractPaletteMedia";
+      btn.textContent = "Extract Palette";
+      btn.addEventListener("click", () => applyExtractedPalette("all"));
+      const strip = document.createElement("div");
+      strip.className = "extracted-mini-strip";
+      (state.extractedPalette || []).slice(0, 5).forEach((hx) => {
+        const sw = document.createElement("span");
+        sw.style.backgroundColor = hx;
+        sw.title = hx;
+        strip.appendChild(sw);
+      });
+      row.append(btn, strip);
+      body.appendChild(row);
+    } else if (modMeta.id === "gradient" || modMeta.id === "gradientMap" || modMeta.id === "dither") {
+      const row = document.createElement("div");
+      row.className = "insp-action-row";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "insp-action-btn";
+      btn.textContent = "From Media";
+      btn.title = "Extract 5 dominant colors from loaded media (or current frame)";
+      btn.addEventListener("click", () => applyExtractedPalette(modMeta.id));
+      row.appendChild(btn);
+      body.appendChild(row);
+    }
+
+    if (modMeta.id === "gradientMap" && Engine.GRADIENT_MAP_PRESETS) {
+      const lbl = document.createElement("span");
+      lbl.className = "ctrl-label";
+      lbl.textContent = "Color Ramp Presets";
+      const grid = document.createElement("div");
+      grid.className = "gmap-preset-grid";
+      Object.entries(Engine.GRADIENT_MAP_PRESETS).forEach(([key, preset]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "gmap-preset-btn" + (modState.preset === key ? " active" : "");
+        const bar = document.createElement("span");
+        bar.className = "gmap-bar";
+        bar.style.background = `linear-gradient(90deg, ${preset.colors.join(", ")})`;
+        const name = document.createElement("span");
+        name.textContent = preset.label;
+        btn.append(bar, name);
+        btn.addEventListener("click", () => {
+          modState.preset = key;
+          modState.c1 = preset.colors[0];
+          modState.c2 = preset.colors[1];
+          modState.c3 = preset.colors[2];
+          modState.c4 = preset.colors[3];
+          if (!modState.enabled) modState.enabled = true;
+          activePresetId = null;
+          pushHistory();
+          syncAllUI();
+          renderNow();
+        });
+        grid.appendChild(btn);
+      });
+      body.append(lbl, grid);
+    }
 
     // Controls
     controls.forEach((ctrl) => {
@@ -1151,6 +1420,11 @@
     $("#exportBackdrop").addEventListener("click", closeExport);
 
     $("#btnExportPng").addEventListener("click", exportPng);
+    $("#btnExportVectorSvg").addEventListener("click", () => {
+      const svg = engine.exportBlackVectorSVG();
+      downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `256px-vector-${Date.now()}.svg`);
+      showToast("Black Vector SVG exported");
+    });
     $("#btnExportSvg").addEventListener("click", () => {
       const svg = engine.getAsciiSvg(state);
       downloadBlob(new Blob([svg], { type: "image/svg+xml" }), `256px-${Date.now()}.svg`);
@@ -1250,6 +1524,9 @@
       openView,
       openExport,
       closeExport,
+      extractPaletteFromMedia: applyExtractedPalette,
+      movePipelineModule,
+      reorderPipelineModule,
       selectModule: (id) => {
         selectedModule = id;
         renderModuleIndex();

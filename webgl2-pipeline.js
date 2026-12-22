@@ -1245,6 +1245,334 @@ void main() {
 }
 `;
 
+
+  // =========================================================================
+  // 18. GRADIENT MAP SHADER (4-Stop Luminance Recoloring)
+  // =========================================================================
+  const FS_GRADIENT_MAP = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec3 uC1, uC2, uC3, uC4;
+uniform float uIntensity, uContrast;
+uniform int uInvert;
+
+vec3 sampleRamp4(float t) {
+  t = clamp(t, 0.0, 1.0);
+  if (t < 0.3333) return mix(uC1, uC2, smoothstep(0.0, 0.3333, t));
+  if (t < 0.6667) return mix(uC2, uC3, smoothstep(0.3333, 0.6667, t));
+  return mix(uC3, uC4, smoothstep(0.6667, 1.0, t));
+}
+
+void main() {
+  vec3 base = texture(uTex, vUv).rgb;
+  float y = luma(base);
+  y = clamp((y - 0.5) * uContrast + 0.5, 0.0, 1.0);
+  if (uInvert == 1) y = 1.0 - y;
+  vec3 mapped = sampleRamp4(y);
+  vec3 outCol = mix(base, mapped, clamp(uIntensity, 0.0, 1.0));
+  fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+}
+`;
+
+  // =========================================================================
+  // 19. WOODCUT SHADER (Medieval Woodblock Engraving & Cross-Hatch)
+  // =========================================================================
+  const FS_WOODCUT = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uDensity, uWaviness, uAngle, uCrosshatch;
+uniform vec3 uInkColor, uPaperColor;
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash12(i);
+  float b = hash12(i + vec2(1.0, 0.0));
+  float c = hash12(i + vec2(0.0, 1.0));
+  float d = hash12(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float wfbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += a * vnoise(p);
+    p = p * 2.03 + vec2(13.7, 7.1);
+    a *= 0.5;
+  }
+  return v;
+}
+
+void main() {
+  vec2 px = 1.0 / max(uRes, vec2(1.0));
+  // Soft local luminance sample to keep woodblock strokes clean
+  float lC = luma(texture(uTex, vUv).rgb);
+  float lL = luma(texture(uTex, clamp(vUv - vec2(px.x, 0.0), 0.001, 0.999)).rgb);
+  float lR = luma(texture(uTex, clamp(vUv + vec2(px.x, 0.0), 0.001, 0.999)).rgb);
+  float lU = luma(texture(uTex, clamp(vUv + vec2(0.0, px.y), 0.001, 0.999)).rgb);
+  float lD = luma(texture(uTex, clamp(vUv - vec2(0.0, px.y), 0.001, 0.999)).rgb);
+  float lum = lC * 0.5 + (lL + lR + lU + lD) * 0.125;
+  // Crisp woodcut tonal curve
+  float dark = clamp(1.0 - smoothstep(0.04, 0.94, lum), 0.0, 1.0);
+
+  // Aspect-corrected rotated coordinates
+  float aspect = uRes.x / max(1.0, uRes.y);
+  vec2 p = (vUv - 0.5) * vec2(aspect, 1.0);
+  float rad = radians(uAngle);
+  float ca = cos(rad), sa = sin(rad);
+  vec2 rp = mat2(ca, -sa, sa, ca) * p;
+
+  // Undulating parallel gouge lines with woodgrain warp
+  float grain = wfbm(rp * vec2(5.5, 11.0));
+  float wave = sin(rp.x * 9.5 + grain * 4.2) * uWaviness * 0.95
+             + (grain - 0.5) * uWaviness * 0.65;
+  float edgeRough = (vnoise(rp * uDensity * 2.4) - 0.5) * 0.12;
+
+  float lineCoord = rp.y * uDensity + wave;
+  float dist1 = abs(fract(lineCoord) - 0.5) * 2.0; // 0 at stroke center, 1 at gap
+  float width1 = clamp(dark * 1.08 + edgeRough, 0.0, 1.0);
+  float aa = clamp(uDensity / max(uRes.y, 1.0) * 1.6, 0.02, 0.14);
+  float ink1 = 1.0 - smoothstep(width1 - aa, width1 + aa, dist1);
+
+  // Secondary cross-cut shadow hatching in deeper darks
+  float ink2 = 0.0;
+  if (uCrosshatch > 0.01) {
+    float rad2 = radians(uAngle + 58.0);
+    vec2 rp2 = mat2(cos(rad2), -sin(rad2), sin(rad2), cos(rad2)) * p;
+    float wave2 = sin(rp2.x * 8.0 - grain * 3.0) * uWaviness * 0.55;
+    float dist2 = abs(fract(rp2.y * (uDensity * 0.85) + wave2) - 0.5) * 2.0;
+    float shadowDark = smoothstep(0.42, 0.92, dark) * uCrosshatch;
+    float width2 = clamp(shadowDark * 0.96 + edgeRough * 0.8, 0.0, 1.0);
+    ink2 = 1.0 - smoothstep(width2 - aa, width2 + aa, dist2);
+  }
+
+  // Deepest shadows fill solid woodblock ink
+  float solidFill = smoothstep(0.88, 0.97, dark);
+  float ink = clamp(max(max(ink1, ink2), solidFill), 0.0, 1.0);
+
+  // Subtle paper fiber texture
+  float paperTex = (vnoise(vUv * uRes * 0.35) - 0.5) * 0.035;
+  vec3 paper = clamp(uPaperColor + vec3(paperTex), 0.0, 1.0);
+  vec3 outCol = mix(paper, uInkColor, ink);
+  fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+}
+`;
+
+  // =========================================================================
+  // 20. JPEG GLITCH SHADER (8x8 Macroblock Quantization, Chroma Bleed & Slices)
+  // =========================================================================
+  const FS_JPEG_GLITCH = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uBlockSize, uCrush, uChromaCrush, uSlices, uShift, uTime;
+uniform int uAnimate;
+
+vec3 rgb2ycbcr(vec3 c) {
+  float y  =  0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+  float cb = -0.168736 * c.r - 0.331264 * c.g + 0.5 * c.b + 0.5;
+  float cr =  0.5 * c.r - 0.418688 * c.g - 0.081312 * c.b + 0.5;
+  return vec3(y, cb, cr);
+}
+
+vec3 ycbcr2rgb(vec3 ycc) {
+  float y = ycc.x;
+  float cb = ycc.y - 0.5;
+  float cr = ycc.z - 0.5;
+  return vec3(
+    y + 1.402 * cr,
+    y - 0.344136 * cb - 0.714136 * cr,
+    y + 1.772 * cb
+  );
+}
+
+void main() {
+  float seed = (uAnimate == 1) ? floor(uTime * 7.5) : 1.0;
+  vec2 uv = vUv;
+
+  // Horizontal byte-shift glitch slices
+  float sliceCount = max(1.0, uSlices);
+  float bandId = floor(uv.y * sliceCount * 2.2);
+  float hBand = hash12(vec2(bandId, seed * 13.7 + 3.1));
+  float corruptSlice = step(1.0 - clamp(uSlices * 0.025, 0.05, 0.55), hBand);
+  float shiftAmt = (hash12(vec2(bandId + 7.0, seed * 29.3)) - 0.5) * 2.0 * uShift * 0.22 * corruptSlice;
+  uv.x = fract(uv.x + shiftAmt + 1.0);
+
+  // Macroblock grid (default 8x8)
+  float bs = max(2.0, uBlockSize);
+  vec2 px = uv * uRes;
+  vec2 blockIdx = floor(px / bs);
+  vec2 blockLocal = fract(px / bs);
+  vec2 blockCenterUv = clamp(((blockIdx + 0.5) * bs) / uRes, 0.001, 0.999);
+
+  // 2x2 sub-block chroma subsampling grid (4:2:0 JPEG bleed)
+  float cbs = bs * (1.0 + uChromaCrush * 1.6);
+  vec2 chromaCenterUv = clamp(((floor(px / cbs) + 0.5) * cbs) / uRes, 0.001, 0.999);
+
+  vec3 origCol = texture(uTex, clamp(uv, 0.001, 0.999)).rgb;
+  vec3 blockCol = texture(uTex, blockCenterUv).rgb;
+  vec3 chromaCol = texture(uTex, chromaCenterUv).rgb;
+
+  vec3 yccOrig = rgb2ycbcr(origCol);
+  vec3 yccBlock = rgb2ycbcr(blockCol);
+  vec3 yccChroma = rgb2ycbcr(chromaCol);
+
+  // DCT-like quantization on Y and aggressive quantization on Cb/Cr
+  float yLevels = mix(48.0, 4.0, clamp(uCrush, 0.0, 1.0));
+  float cLevels = mix(36.0, 3.0, clamp(uChromaCrush, 0.0, 1.0));
+
+  // Blend pixel luma toward macroblock average + quantized DCT ringing
+  float yMix = mix(yccOrig.x, yccBlock.x, clamp(uCrush * 0.72, 0.0, 0.88));
+  float yQuant = floor(yMix * yLevels + 0.5) / yLevels;
+
+  // Subtle 8x8 DCT ringing artifact inside high-contrast blocks
+  float ring = cos(blockLocal.x * 6.2831853) * cos(blockLocal.y * 6.2831853);
+  float contrast = abs(yccOrig.x - yccBlock.x);
+  yQuant += ring * contrast * uCrush * 0.28;
+
+  // Chroma subsampling + quantization
+  float cbMix = mix(yccOrig.y, yccChroma.y, clamp(uChromaCrush * 0.92, 0.0, 0.98));
+  float crMix = mix(yccOrig.z, yccChroma.z, clamp(uChromaCrush * 0.92, 0.0, 0.98));
+  float cbQuant = floor(cbMix * cLevels + 0.5) / cLevels;
+  float crQuant = floor(crMix * cLevels + 0.5) / cLevels;
+
+  // Occasional macroblock chroma corruption on glitch slices
+  float blkRand = hash12(blockIdx + vec2(seed * 19.1, seed * 7.3));
+  if (corruptSlice > 0.5 && blkRand > 0.74) {
+    float tmp = cbQuant;
+    cbQuant = 1.0 - crQuant;
+    crQuant = tmp;
+  } else if (blkRand > 0.992 - uCrush * 0.014) {
+    // Rare stray corrupted macroblock
+    cbQuant = fract(cbQuant + 0.37);
+    crQuant = fract(crQuant + 0.61);
+  }
+
+  vec3 outCol = ycbcr2rgb(vec3(yQuant, cbQuant, crQuant));
+  // Subtle macroblock seam emphasis at high crush
+  float seam = step(0.92, max(blockLocal.x, blockLocal.y)) * uCrush * 0.045;
+  outCol -= vec3(seam);
+
+  fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+}
+`;
+
+  // =========================================================================
+  // 21. LENS FLARE, ANAMORPHIC STREAKS, PARTICLES & EPSILON GLOW SHADER
+  // =========================================================================
+  const FS_FLARE = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform vec2 uCenter;
+uniform float uAnamorphic, uGhosts, uStarburst, uEpsilonGlow, uParticles, uTime;
+uniform vec3 uColor;
+
+void main() {
+  vec3 base = texture(uTex, vUv).rgb;
+  float aspect = uRes.x / max(1.0, uRes.y);
+  vec2 anchor = vec2(uCenter.x, 1.0 - uCenter.y);
+  vec2 d = (vUv - anchor) * vec2(aspect, 1.0);
+  float dist = length(d);
+
+  vec3 fx = vec3(0.0);
+
+  // 1. Epsilon Glow: exponential-falloff dreamy halation from bright scene areas + core
+  if (uEpsilonGlow > 0.01) {
+    vec3 glowAcc = vec3(0.0);
+    float wSum = 0.0;
+    const float PI2 = 6.2831853;
+    for (int ring = 1; ring <= 3; ring++) {
+      float rad = float(ring) * 0.022 * (0.6 + uEpsilonGlow * 0.9);
+      float w = exp(-float(ring) * 0.72);
+      for (int k = 0; k < 8; k++) {
+        float ang = (float(k) / 8.0) * PI2 + float(ring) * 0.4;
+        vec2 off = vec2(cos(ang) / aspect, sin(ang)) * rad;
+        vec3 s = texture(uTex, clamp(vUv + off, 0.002, 0.998)).rgb;
+        float b = smoothstep(0.32, 0.95, luma(s));
+        glowAcc += s * b * w;
+        wSum += w;
+      }
+    }
+    vec3 sceneGlow = (glowAcc / max(wSum, 0.001)) * uEpsilonGlow * 1.45;
+    float coreExp = exp(-dist * (5.2 - uEpsilonGlow * 2.2)) * uEpsilonGlow * 0.72;
+    fx += sceneGlow + mix(vec3(1.0), uColor, 0.55) * coreExp;
+  }
+
+  // 2. Anamorphic Wide Horizontal Streak
+  if (uAnamorphic > 0.01) {
+    float dy = abs(d.y);
+    float dx = abs(d.x);
+    float streakCore = exp(-dy * 42.0) * exp(-dx * 1.35);
+    float streakWide = exp(-dy * 12.0) * exp(-dx * 0.85) * 0.42;
+    float streak = (streakCore + streakWide) * uAnamorphic;
+    // Chromatic anamorphic fringe
+    vec3 fringe = vec3(
+      exp(-abs(d.x - 0.04) * 1.5),
+      exp(-dx * 1.35),
+      exp(-abs(d.x + 0.04) * 1.2)
+    );
+    fx += mix(uColor, uColor * fringe * 1.35 + vec3(0.25, 0.35, 0.55) * streakCore, 0.55) * streak * 1.15;
+  }
+
+  // 3. Starburst Diffraction Rays
+  if (uStarburst > 0.01) {
+    float ang = atan(d.y, d.x) + uTime * 0.06;
+    float rays = pow(abs(cos(ang * 4.0)), 14.0) + 0.55 * pow(abs(cos(ang * 4.0 + 0.3927)), 18.0);
+    float star = rays * exp(-dist * 3.8) * uStarburst;
+    float hotspot = exp(-dist * 18.0) * uStarburst * 0.9;
+    fx += mix(uColor, vec3(1.0), 0.65) * (star * 0.85 + hotspot);
+  }
+
+  // 4. Multi-Ring Chromatic Lens Ghosts along optical axis
+  if (uGhosts > 0.01) {
+    vec2 axis = vec2(0.5) - anchor;
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      float scale = -0.35 + fi * 0.46;
+      vec2 gPos = anchor + axis * (1.0 + scale);
+      vec2 gd = (vUv - gPos) * vec2(aspect, 1.0);
+      float gr = length(gd);
+      float radius = 0.04 + mod(fi * 0.037, 0.11);
+      // Chromatic RGB radial dispersion
+      float rRing = smoothstep(0.022, 0.0, abs(gr - radius * 1.06)) + smoothstep(radius, 0.0, gr) * 0.22;
+      float gRing = smoothstep(0.020, 0.0, abs(gr - radius))        + smoothstep(radius * 0.95, 0.0, gr) * 0.22;
+      float bRing = smoothstep(0.022, 0.0, abs(gr - radius * 0.94)) + smoothstep(radius * 0.90, 0.0, gr) * 0.22;
+      vec3 gCol = vec3(rRing, gRing, bRing) * mix(uColor, vec3(1.0, 0.72, 0.92), fract(fi * 0.37));
+      fx += gCol * uGhosts * 0.26;
+    }
+  }
+
+  // 5. Animated Atmospheric Bokeh Particles (3 parallax layers)
+  if (uParticles > 0.01) {
+    vec3 pAcc = vec3(0.0);
+    for (int layer = 0; layer < 3; layer++) {
+      float fl = float(layer) + 1.0;
+      float grid = 6.0 + fl * 5.0;
+      vec2 pUv = vUv * vec2(aspect, 1.0) * grid;
+      pUv.y -= uTime * (0.14 + fl * 0.09);
+      pUv.x += sin(uTime * 0.35 + fl * 2.1) * 0.45;
+      vec2 cell = floor(pUv);
+      vec2 f = fract(pUv) - 0.5;
+      vec2 rnd = hash22(cell + fl * 37.0);
+      float exists = step(0.68 - uParticles * 0.28, rnd.x);
+      vec2 pos = (rnd - 0.5) * 0.62;
+      float pd = length(f - pos);
+      float size = (0.06 + rnd.y * 0.14) / (0.65 + fl * 0.25);
+      float twinkle = 0.65 + 0.35 * sin(uTime * (2.0 + rnd.x * 4.0) + rnd.y * 6.283);
+      float mote = smoothstep(size, size * 0.15, pd) * exists * twinkle;
+      vec3 tint = mix(vec3(1.0, 0.96, 0.9), uColor, rnd.y * 0.75);
+      pAcc += tint * mote * (0.45 / fl);
+    }
+    fx += pAcc * uParticles * 1.45;
+  }
+
+  // Soft screen + additive highlight-preserving blend
+  vec3 screened = 1.0 - (1.0 - base) * (1.0 - clamp(fx, 0.0, 1.0));
+  vec3 outCol = mix(screened, base + fx * 0.85, 0.35);
+  fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+}
+`;
+
   // =========================================================================
   // 18. PASSTHROUGH BLIT (FBO -> Default Backbuffer)
   // =========================================================================
@@ -1274,6 +1602,10 @@ void main() {
     light: FS_LIGHT,
     crt: FS_CRT,
     vhs: FS_VHS,
+    gradientMap: FS_GRADIENT_MAP,
+    woodcut: FS_WOODCUT,
+    jpegGlitch: FS_JPEG_GLITCH,
+    flare: FS_FLARE,
     grain: FS_GRAIN,
     blit: FS_BLIT,
   };
@@ -1621,313 +1953,431 @@ void main() {
         swap();
       }
 
-      // ==== 2. PRE-PROCESSING ====
-      if (state.adjust && state.adjust.enabled) {
-        const a = state.adjust;
-        const p = this._use("adjust");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1f(p, "uBrightness", a.brightness ?? 0);
-        this._u1f(p, "uContrast", a.contrast ?? 1.0);
-        this._u1f(p, "uSaturation", a.saturation ?? 1.0);
-        this._u1f(p, "uHue", ((a.hue ?? 0) * Math.PI) / 180);
-        this._u1f(p, "uGamma", a.gamma ?? 1.0);
-        this._u1f(p, "uSharpness", a.sharpness ?? 0);
-        this._u1i(p, "uInvert", a.invert ? 1 : 0);
-        this._u1i(p, "uThreshold", a.threshold ? 1 : 0);
-        this._u1f(p, "uThresholdLevel", a.thresholdLevel ?? 0.5);
-        this._u3f(p, "uDuoDark", hexToVec3(a.duotoneDark || "#0A0A0F"));
-        this._u3f(p, "uDuoLight", hexToVec3(a.duotoneLight || "#FF72B6"));
-        this._drawTo(writeFbo);
-        swap();
+      // ==== 2-5. REORDERABLE POST-SOURCE EFFECTS PIPELINE ====
+      const DEFAULT_ORDER = [
+        "adjust", "gradientMap", "optics", "waves", "glass", "pixelate", "plaid",
+        "pixelSort", "edge", "halftone", "dither", "woodcut", "jpegGlitch",
+        "ascii", "light", "flare", "crt", "vhs", "grain"
+      ];
+      const rawOrder = Array.isArray(state.pipelineOrder) && state.pipelineOrder.length
+        ? state.pipelineOrder
+        : DEFAULT_ORDER;
+      const seenPass = new Set();
+      const order = [];
+      for (let i = 0; i < rawOrder.length; i++) {
+        const id = rawOrder[i];
+        if (!seenPass.has(id)) {
+          seenPass.add(id);
+          order.push(id);
+        }
       }
-
-      // ==== 3. GEOMETRY & OPTICS ====
-      if (state.optics && state.optics.enabled) {
-        const o = state.optics;
-        const p = this._use("optics");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1f(p, "uChromatic", o.chromatic ?? 10);
-        this._u1f(p, "uBarrel", o.barrel ?? 0.15);
-        this._u1f(p, "uPrism", o.prism ?? 0.35);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.waves && state.waves.enabled) {
-        const wv = state.waves;
-        const modeMap = { ripple: 0, sineH: 1, sineV: 2, swirl: 3, drift: 4 };
-        const p = this._use("waves");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1i(p, "uMode", modeMap[wv.mode] ?? 0);
-        this._u1f(p, "uAmp", wv.amplitude ?? 18);
-        this._u1f(p, "uFreq", wv.frequency ?? 4.5);
-        this._u1f(p, "uSpeed", wv.speed ?? 1.0);
-        this._u1f(p, "uTime", t);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.glass && state.glass.enabled) {
-        const glCfg = state.glass;
-        const modeMap = { fluted: 0, mosaic: 1, ripple: 2, frosted: 3 };
-        const p = this._use("glass");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1i(p, "uMode", modeMap[glCfg.mode] ?? 0);
-        this._u1f(p, "uRibs", glCfg.ribs ?? 26);
-        this._u1f(p, "uRefraction", glCfg.refraction ?? 0.7);
-        this._u1f(p, "uHighlight", glCfg.highlight ?? 0.45);
-        this._u1f(p, "uShadow", glCfg.shadow ?? 0.35);
-        this._u1f(p, "uBlur", glCfg.blur ?? 3);
-        this._u1f(p, "uTime", t);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.pixelate && state.pixelate.enabled) {
-        const px = state.pixelate;
-        const modeMap = { square: 0, mosaic: 1, diamond: 2 };
-        const p = this._use("pixelate");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1i(p, "uMode", modeMap[px.mode] ?? 0);
-        this._u1f(p, "uSize", px.size ?? 12);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.plaid && state.plaid.enabled) {
-        const pl = state.plaid;
-        const p = this._use("plaid");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1f(p, "uScale", pl.scale ?? 24);
-        this._u1f(p, "uStrength", pl.strength ?? 0.7);
-        this._u1f(p, "uMix", pl.mix ?? 0.72);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.pixelSort && state.pixelSort.enabled && helpers && helpers.runPixelSort) {
-        cpuRoundtrip((ctx2d) => helpers.runPixelSort(ctx2d, w, h, state.pixelSort));
-      }
-
-      // ==== 4. STYLIZATION & QUANTIZATION ====
-      if (state.edge && state.edge.enabled) {
-        const ed = state.edge;
-        const modeMap = { sobel: 0, prewitt: 1, laplacian: 2, contour: 3, crosshatch: 4 };
-        const p = this._use("edge");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1i(p, "uMode", modeMap[ed.mode] ?? 0);
-        this._u1f(p, "uStrength", ed.strength ?? 1.8);
-        this._u1f(p, "uThreshold", ed.threshold ?? 0.1);
-        this._u1f(p, "uMix", ed.mix ?? 0.9);
-        this._u3f(p, "uColor", hexToVec3(ed.color || "#F5F5F0"));
-        this._u3f(p, "uBgColor", hexToVec3(ed.bgColor || "#060609"));
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.halftone && state.halftone.enabled) {
-        const ht = state.halftone;
-        const modeMap = { color: 0, mono: 1, cmyk: 2 };
-        const p = this._use("halftone");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1i(p, "uMode", modeMap[ht.mode] ?? 0);
-        this._u1i(p, "uShape", ht.shape === "line" ? 1 : 0);
-        this._u1f(p, "uCellSize", ht.cellSize ?? 8);
-        this._u1f(p, "uAngle", ht.angle ?? 30);
-        this._u1f(p, "uContrast", ht.contrast ?? 1.25);
-        this._u3f(p, "uBgColor", hexToVec3(ht.bgColor || "#08080C"));
-        this._u3f(p, "uInkColor", hexToVec3(ht.inkColor || "#FFFFFF"));
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.dither && state.dither.enabled) {
-        const dt = state.dither;
-        if (dt.algorithm === "bayer4" || dt.algorithm === "bayer8") {
-          const pal = (helpers && helpers.palettes && helpers.palettes[dt.palette]) || [[8, 8, 12], [244, 244, 240]];
-          const packed = this._packPalette(pal);
-          const p = this._use("dither");
-          this._bindTex(0, readFbo.tex);
-          this._u1i(p, "uTex", 0);
-          this._u2f(p, "uRes", w, h);
-          this._u1f(p, "uScale", dt.scale ?? 2);
-          this._u1f(p, "uStrength", dt.strength ?? 1.0);
-          this._u1i(p, "uPalLen", packed.len);
-          this._u3fv(p, "uPalette[0]", packed.flat);
-          this._drawTo(writeFbo);
-          swap();
-        } else if (helpers && helpers.runDitherCpu) {
-          cpuRoundtrip((ctx2d) => helpers.runDitherCpu(ctx2d, w, h, dt));
+      for (let i = 0; i < DEFAULT_ORDER.length; i++) {
+        const id = DEFAULT_ORDER[i];
+        if (!seenPass.has(id)) {
+          seenPass.add(id);
+          order.push(id);
         }
       }
 
-      if (state.ascii && state.ascii.enabled) {
-        const ac = state.ascii;
-        const mixAmt = clamp(ac.mix ?? 1.0, 0, 1);
-
-        // Save pre-ASCII frame if mix < 1
-        if (mixAmt < 0.995) {
-          const bp = this._use("blit");
-          this._bindTex(0, readFbo.tex);
-          this._u1i(bp, "uTex", 0);
-          this._drawTo(this._fboAux);
-        }
-
-        const cols = clamp(Math.round(ac.cols || 92), 20, 180);
-        const cellW = w / cols;
-        const cellH = Math.max(4, cellW / clamp(ac.cellRatio || 0.56, 0.35, 1.0));
-        const rows = Math.max(8, Math.floor(h / cellH));
-
-        const charset = ac.style === "custom" ? (ac.customCharset || " .:-=+*#%@") : (ac.charset || " .:-=+*#%@");
-        const atlas = this._getGlyphAtlas(charset);
-
-        const bgColors = {
-          hero: "#04080A", vermilion: "#0A0A0C", matrix: "#020804", braille: "#020804",
-          gameboy: "#0F380F", cga: "#000000", pico8: "#000000", c64: "#0B0B1E",
-          cyberpunk: "#0B0818", risograph: "#12182A", sepia: "#18100B", newspaper: "#F3EFE6",
-          mono: "#07070B", color: "#07070B", custom: "#07070B",
-        };
-        const bgHex = ac.pureBlack && ac.style !== "newspaper" ? "#040407" : (bgColors[ac.style] || "#07070B");
-
-        const styleMap = {
-          hero: 0, vermilion: 1, matrix: 2, braille: 3, newspaper: 4, mono: 5, color: 6, custom: 6,
-        };
-        const pal = helpers && helpers.palettes && helpers.palettes[ac.style];
-        const styleCode = pal ? 7 : (styleMap[ac.style] ?? 0);
-        const packed = pal ? this._packPalette(pal) : { flat: new Float32Array(48), len: 0 };
-
-        const p = this._use("ascii");
-        this._bindTex(0, readFbo.tex);
-        this._bindTex(1, atlas.tex);
-        this._u1i(p, "uTex", 0);
-        this._u1i(p, "uAtlas", 1);
-        this._u2f(p, "uRes", w, h);
-        this._u1f(p, "uCols", cols);
-        this._u1f(p, "uRows", rows);
-        this._u1f(p, "uCharCount", atlas.count);
-        this._u1i(p, "uStyle", styleCode);
-        this._u1f(p, "uContrast", ac.contrast ?? 1.18);
-        this._u1f(p, "uBrightness", ac.brightness ?? 0.0);
-        this._u1f(p, "uThreshold", ac.threshold ?? 0.07);
-        this._u1f(p, "uSideVig", ac.sideVignette ?? 0.15);
-        this._u1i(p, "uSpatialDither", ac.spatialDither ? 1 : 0);
-        this._u3f(p, "uBgColor", hexToVec3(bgHex));
-        this._u1i(p, "uPalLen", packed.len);
-        this._u3fv(p, "uPalette[0]", packed.flat);
-        this._drawTo(writeFbo);
-        swap();
-
-        // 2-pass separable GPU Gaussian screen bloom + optional mix
-        const bloomAmt = clamp(ac.bloom ?? 0, 0, 1.5);
-        if (bloomAmt > 0.01 || mixAmt < 0.995) {
-          if (bloomAmt > 0.01) {
-            const bw = this._fboBloomA.w;
-            const bh = this._fboBloomA.h;
-            const b1 = this._use("blur");
+      const runPass = (passId) => {
+        switch (passId) {
+          case "adjust": {
+            if (!state.adjust || !state.adjust.enabled) return;
+            const a = state.adjust;
+            const p = this._use("adjust");
             this._bindTex(0, readFbo.tex);
-            this._u1i(b1, "uTex", 0);
-            this._u2f(b1, "uDir", 1.0 / bw, 0.0);
-            this._u1f(b1, "uRadius", 1.6 + bloomAmt * 2.2);
-            this._drawTo(this._fboBloomA);
-
-            const b2 = this._use("blur");
-            this._bindTex(0, this._fboBloomA.tex);
-            this._u1i(b2, "uTex", 0);
-            this._u2f(b2, "uDir", 0.0, 1.0 / bh);
-            this._u1f(b2, "uRadius", 1.6 + bloomAmt * 2.2);
-            this._drawTo(this._fboBloomB);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uBrightness", a.brightness ?? 0);
+            this._u1f(p, "uContrast", a.contrast ?? 1.0);
+            this._u1f(p, "uSaturation", a.saturation ?? 1.0);
+            this._u1f(p, "uHue", a.hue ?? 0);
+            this._u1f(p, "uGamma", a.gamma ?? 1.0);
+            this._u1f(p, "uSharpness", a.sharpness ?? 0);
+            this._u1i(p, "uInvert", a.invert ? 1 : 0);
+            this._u1i(p, "uThreshold", a.threshold ? 1 : 0);
+            this._u1f(p, "uThresholdLevel", a.thresholdLevel ?? 0.5);
+            this._u3f(p, "uDuoDark", hexToVec3(a.duotoneDark || "#0A0A0F"));
+            this._u3f(p, "uDuoLight", hexToVec3(a.duotoneLight || "#FF72B6"));
+            this._drawTo(writeFbo);
+            swap();
+            return;
           }
+          case "gradientMap": {
+            if (!state.gradientMap || !state.gradientMap.enabled) return;
+            const gm = state.gradientMap;
+            const p = this._use("gradientMap");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u3f(p, "uC1", hexToVec3(gm.c1 || "#07031A"));
+            this._u3f(p, "uC2", hexToVec3(gm.c2 || "#8F1D78"));
+            this._u3f(p, "uC3", hexToVec3(gm.c3 || "#FF6B2B"));
+            this._u3f(p, "uC4", hexToVec3(gm.c4 || "#FFF7B2"));
+            this._u1f(p, "uIntensity", gm.intensity ?? 1.0);
+            this._u1f(p, "uContrast", gm.contrast ?? 1.1);
+            this._u1i(p, "uInvert", gm.invert ? 1 : 0);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "optics": {
+            if (!state.optics || !state.optics.enabled) return;
+            const o = state.optics;
+            const p = this._use("optics");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uChromatic", o.chromatic ?? 10);
+            this._u1f(p, "uBarrel", o.barrel ?? 0.15);
+            this._u1f(p, "uPrism", o.prism ?? 0.35);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "waves": {
+            if (!state.waves || !state.waves.enabled) return;
+            const wa = state.waves;
+            const modeMap = { ripple: 0, sineH: 1, sineV: 2, swirl: 3, drift: 4 };
+            const p = this._use("waves");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1i(p, "uMode", modeMap[wa.mode] ?? 0);
+            this._u1f(p, "uAmplitude", wa.amplitude ?? 18);
+            this._u1f(p, "uFrequency", wa.frequency ?? 4.5);
+            this._u1f(p, "uSpeed", wa.speed ?? 1.0);
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "glass": {
+            if (!state.glass || !state.glass.enabled) return;
+            const gls = state.glass;
+            const modeMap = { fluted: 0, mosaic: 1, ripple: 2, frosted: 3 };
+            const p = this._use("glass");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1i(p, "uMode", modeMap[gls.mode] ?? 0);
+            this._u1f(p, "uRibs", gls.ribs ?? 26);
+            this._u1f(p, "uRefraction", gls.refraction ?? 0.7);
+            this._u1f(p, "uHighlight", gls.highlight ?? 0.45);
+            this._u1f(p, "uShadow", gls.shadow ?? 0.35);
+            this._u1f(p, "uBlur", gls.blur ?? 3);
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "pixelate": {
+            if (!state.pixelate || !state.pixelate.enabled) return;
+            const px = state.pixelate;
+            const modeMap = { square: 0, mosaic: 1, diamond: 2 };
+            const p = this._use("pixelate");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1i(p, "uMode", modeMap[px.mode] ?? 0);
+            this._u1f(p, "uSize", px.size ?? 12);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "plaid": {
+            if (!state.plaid || !state.plaid.enabled) return;
+            const pl = state.plaid;
+            const p = this._use("plaid");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uScale", pl.scale ?? 24);
+            this._u1f(p, "uStrength", pl.strength ?? 0.7);
+            this._u1f(p, "uMix", pl.mix ?? 0.72);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "pixelSort": {
+            if (!state.pixelSort || !state.pixelSort.enabled) return;
+            if (helpers && helpers.runPixelSort) {
+              cpuRoundtrip((ctx2d) => helpers.runPixelSort(ctx2d, w, h, state.pixelSort));
+            }
+            return;
+          }
+          case "edge": {
+            if (!state.edge || !state.edge.enabled) return;
+            const ed = state.edge;
+            const modeMap = { sobel: 0, prewitt: 1, laplacian: 2, contour: 3, crosshatch: 4 };
+            const p = this._use("edge");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1i(p, "uMode", modeMap[ed.mode] ?? 0);
+            this._u1f(p, "uStrength", ed.strength ?? 1.8);
+            this._u1f(p, "uThreshold", ed.threshold ?? 0.1);
+            this._u1f(p, "uMix", ed.mix ?? 0.9);
+            this._u3f(p, "uColor", hexToVec3(ed.color || "#F5F5F0"));
+            this._u3f(p, "uBgColor", hexToVec3(ed.bgColor || "#060609"));
+            this._u1i(p, "uInvertBg", ed.invertBg ? 1 : 0);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "halftone": {
+            if (!state.halftone || !state.halftone.enabled) return;
+            const ht = state.halftone;
+            const modeMap = { mono: 0, color: 1, cmyk: 2 };
+            const p = this._use("halftone");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1i(p, "uMode", modeMap[ht.mode] ?? 0);
+            this._u1i(p, "uShape", ht.shape === "line" ? 1 : 0);
+            this._u1f(p, "uCellSize", ht.cellSize ?? 8);
+            this._u1f(p, "uAngle", ht.angle ?? 30);
+            this._u1f(p, "uContrast", ht.contrast ?? 1.25);
+            this._u3f(p, "uBgColor", hexToVec3(ht.bgColor || "#08080C"));
+            this._u3f(p, "uInkColor", hexToVec3(ht.inkColor || "#FFFFFF"));
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "dither": {
+            if (!state.dither || !state.dither.enabled) return;
+            const dt = state.dither;
+            if (dt.algorithm === "bayer4" || dt.algorithm === "bayer8") {
+              const pal = (helpers && helpers.palettes && helpers.palettes[dt.palette]) || [[8, 8, 12], [244, 244, 240]];
+              const packed = this._packPalette(pal);
+              const p = this._use("dither");
+              this._bindTex(0, readFbo.tex);
+              this._u1i(p, "uTex", 0);
+              this._u2f(p, "uRes", w, h);
+              this._u1f(p, "uScale", dt.scale ?? 2);
+              this._u1f(p, "uStrength", dt.strength ?? 1.0);
+              this._u1i(p, "uPalLen", packed.len);
+              this._u3fv(p, "uPalette[0]", packed.flat);
+              this._drawTo(writeFbo);
+              swap();
+            } else if (helpers && helpers.runDitherCpu) {
+              cpuRoundtrip((ctx2d) => helpers.runDitherCpu(ctx2d, w, h, dt));
+            }
+            return;
+          }
+          case "woodcut": {
+            if (!state.woodcut || !state.woodcut.enabled) return;
+            const wc = state.woodcut;
+            const p = this._use("woodcut");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uDensity", wc.density ?? 54);
+            this._u1f(p, "uWaviness", wc.waviness ?? 0.45);
+            this._u1f(p, "uAngle", wc.angle ?? 14);
+            this._u1f(p, "uCrosshatch", wc.crosshatch ?? 0.55);
+            this._u3f(p, "uInkColor", hexToVec3(wc.inkColor || "#14110E"));
+            this._u3f(p, "uPaperColor", hexToVec3(wc.paperColor || "#EFE7D6"));
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "jpegGlitch": {
+            if (!state.jpegGlitch || !state.jpegGlitch.enabled) return;
+            const jg = state.jpegGlitch;
+            const p = this._use("jpegGlitch");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uBlockSize", jg.blockSize ?? 8);
+            this._u1f(p, "uCrush", jg.crush ?? 0.65);
+            this._u1f(p, "uChromaCrush", jg.chromaCrush ?? 0.72);
+            this._u1f(p, "uSlices", jg.slices ?? 10);
+            this._u1f(p, "uShift", jg.shift ?? 0.35);
+            this._u1i(p, "uAnimate", jg.animate !== false ? 1 : 0);
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "ascii": {
+            if (!state.ascii || !state.ascii.enabled) return;
+            const ac = state.ascii;
+            const cols = clamp(Math.round(ac.cols || 92), 20, 220);
+            const cellRatio = clamp(ac.cellRatio || 0.56, 0.35, 1.0);
+            const rows = Math.max(8, Math.round((cols * h * cellRatio) / Math.max(1, w)));
+            const isBraille = ac.style === "braille";
+            const charset = ac.style === "custom" ? (ac.customCharset || " .:-=+*#%@") : (ac.charset || " .:-=+*#%@");
+            const atlas = isBraille ? this._getGlyphAtlas(" .:-=+*#%@") : this._getGlyphAtlas(charset);
 
-          const cp = this._use("bloomComp");
-          this._bindTex(0, readFbo.tex);
-          this._bindTex(1, bloomAmt > 0.01 ? this._fboBloomB.tex : readFbo.tex);
-          this._bindTex(2, this._fboAux.tex);
-          this._u1i(cp, "uBase", 0);
-          this._u1i(cp, "uBloom", 1);
-          this._u1i(cp, "uOrig", 2);
-          this._u1f(cp, "uBloomStrength", bloomAmt);
-          this._u1f(cp, "uMix", mixAmt);
-          this._drawTo(writeFbo);
-          swap();
+            const needOrig = (ac.mix ?? 1) < 0.99;
+            if (needOrig) {
+              const bp = this._use("blit");
+              this._bindTex(0, readFbo.tex);
+              this._u1i(bp, "uTex", 0);
+              this._drawTo(this._fboAux);
+            }
+
+            const styleMap = {
+              hero: 0, vermilion: 1, matrix: 2, braille: 3,
+              newspaper: 4, mono: 5, color: 6, custom: 6,
+            };
+            const palObj = helpers && helpers.palettes && helpers.palettes[ac.style];
+            const styleCode = palObj ? 7 : (styleMap[ac.style] ?? 0);
+            const packed = palObj ? this._packPalette(palObj) : { len: 0, flat: new Float32Array(48) };
+
+            const bgMap = {
+              hero: "#04080B", vermilion: "#0A090B", matrix: "#030A05", braille: "#030A05",
+              gameboy: "#0F380F", cga: "#000000", cyberpunk: "#0A0716", risograph: "#12182A",
+              sepia: "#17100B", newspaper: "#F3EFE6", mono: "#07070B", color: "#07070B", custom: "#07070B",
+            };
+            const bgHex = ac.pureBlack && ac.style !== "newspaper" ? "#040407" : (bgMap[ac.style] || "#07070B");
+
+            const p = this._use("ascii");
+            this._bindTex(0, readFbo.tex);
+            this._bindTex(1, atlas.tex);
+            this._u1i(p, "uTex", 0);
+            this._u1i(p, "uAtlas", 1);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uCols", cols);
+            this._u1f(p, "uRows", rows);
+            this._u1f(p, "uCharCount", atlas.count);
+            this._u1i(p, "uStyle", styleCode);
+            this._u1f(p, "uContrast", ac.contrast ?? 1.18);
+            this._u1f(p, "uBrightness", ac.brightness ?? 0);
+            this._u1f(p, "uThreshold", ac.threshold ?? 0.07);
+            this._u1f(p, "uSideVig", ac.sideVignette ?? 0.15);
+            this._u1i(p, "uSpatialDither", ac.spatialDither ? 1 : 0);
+            this._u3f(p, "uBgColor", hexToVec3(bgHex));
+            this._u1i(p, "uPalLen", packed.len);
+            this._u3fv(p, "uPalette[0]", packed.flat);
+            this._drawTo(writeFbo);
+            swap();
+
+            // Dual-pass GPU Gaussian screen bloom + mix
+            const bloomAmt = ac.style === "newspaper" ? 0 : (ac.bloom ?? 0.48);
+            if (bloomAmt > 0.02 || needOrig) {
+              if (bloomAmt > 0.02) {
+                const bw = this._fboBloomA.w;
+                const bh = this._fboBloomA.h;
+                const b1 = this._use("blur");
+                this._bindTex(0, readFbo.tex);
+                this._u1i(b1, "uTex", 0);
+                this._u2f(b1, "uDir", 1.0 / bw, 0.0);
+                this._u1f(b1, "uRadius", 1.2 + bloomAmt * 2.2);
+                this._drawTo(this._fboBloomA);
+
+                const b2 = this._use("blur");
+                this._bindTex(0, this._fboBloomA.tex);
+                this._u1i(b2, "uTex", 0);
+                this._u2f(b2, "uDir", 0.0, 1.0 / bh);
+                this._u1f(b2, "uRadius", 1.2 + bloomAmt * 2.2);
+                this._drawTo(this._fboBloomB);
+              }
+              const cp = this._use("bloomComp");
+              this._bindTex(0, readFbo.tex);
+              this._bindTex(1, bloomAmt > 0.02 ? this._fboBloomB.tex : readFbo.tex);
+              this._bindTex(2, needOrig ? this._fboAux.tex : readFbo.tex);
+              this._u1i(cp, "uBase", 0);
+              this._u1i(cp, "uBloom", 1);
+              this._u1i(cp, "uOrig", 2);
+              this._u1f(cp, "uBloomStrength", bloomAmt);
+              this._u1f(cp, "uMix", ac.mix ?? 1.0);
+              this._drawTo(writeFbo);
+              swap();
+            }
+            return;
+          }
+          case "light": {
+            if (!state.light || !state.light.enabled) return;
+            const lt = state.light;
+            const modeMap = { rays: 0, glow: 1, iridescence: 2, caustics: 3 };
+            const p = this._use("light");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1i(p, "uMode", modeMap[lt.mode] ?? 0);
+            this._u1f(p, "uIntensity", lt.intensity ?? 0.65);
+            this._u1f(p, "uRadius", lt.radius ?? 0.55);
+            this._u1f(p, "uAngle", lt.angle ?? 35);
+            this._u3f(p, "uColor", hexToVec3(lt.color || "#FF8DC7"));
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "flare": {
+            if (!state.flare || !state.flare.enabled) return;
+            const fl = state.flare;
+            const p = this._use("flare");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u2f(p, "uCenter", fl.centerX ?? 0.5, fl.centerY ?? 0.42);
+            this._u1f(p, "uAnamorphic", fl.anamorphic ?? 0.75);
+            this._u1f(p, "uGhosts", fl.ghosts ?? 0.65);
+            this._u1f(p, "uStarburst", fl.starburst ?? 0.55);
+            this._u1f(p, "uEpsilonGlow", fl.epsilonGlow ?? 0.6);
+            this._u1f(p, "uParticles", fl.particles ?? 0.55);
+            this._u3f(p, "uColor", hexToVec3(fl.color || "#7CE8FF"));
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "crt": {
+            if (!state.crt || !state.crt.enabled) return;
+            const cr = state.crt;
+            const p = this._use("crt");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uScanlines", cr.scanlines ?? 0.55);
+            this._u1f(p, "uPhosphor", cr.phosphor ?? 0.48);
+            this._u1f(p, "uCurvature", cr.curvature ?? 0.22);
+            this._u1f(p, "uVignette", cr.vignette ?? 0.42);
+            this._u1f(p, "uGlitch", cr.glitch ?? 0.25);
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "vhs": {
+            if (!state.vhs || !state.vhs.enabled) return;
+            const vh = state.vhs;
+            const p = this._use("vhs");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u2f(p, "uRes", w, h);
+            this._u1f(p, "uJitter", vh.jitter ?? 0.55);
+            this._u1f(p, "uChromaBleed", vh.chromaBleed ?? 0.68);
+            this._u1f(p, "uTapeNoise", vh.tapeNoise ?? 0.35);
+            this._u1f(p, "uHeadSwitch", vh.headSwitch ?? 0.55);
+            this._u1f(p, "uTime", t);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          case "grain": {
+            if (!state.grain || !state.grain.enabled) return;
+            const gr = state.grain;
+            const p = this._use("grain");
+            this._bindTex(0, readFbo.tex);
+            this._u1i(p, "uTex", 0);
+            this._u1f(p, "uAmount", gr.amount ?? 0.34);
+            this._u1f(p, "uSize", gr.size ?? 1);
+            this._u1f(p, "uTime", t);
+            this._u1i(p, "uMode", gr.mode === "additive" ? 1 : 0);
+            this._drawTo(writeFbo);
+            swap();
+            return;
+          }
+          default:
+            return;
         }
-      }
+      };
 
-      // ==== 5. POST-FX & ANALOG ====
-      if (state.light && state.light.enabled) {
-        const lt = state.light;
-        const modeMap = { rays: 0, glow: 1, iridescence: 2, caustics: 3 };
-        const p = this._use("light");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1i(p, "uMode", modeMap[lt.mode] ?? 0);
-        this._u1f(p, "uIntensity", lt.intensity ?? 0.65);
-        this._u1f(p, "uRadius", lt.radius ?? 0.55);
-        this._u1f(p, "uAngle", ((lt.angle ?? 35) * Math.PI) / 180);
-        this._u1f(p, "uTime", t);
-        this._u3f(p, "uColor", hexToVec3(lt.color || "#FF8DC7"));
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.crt && state.crt.enabled) {
-        const cr = state.crt;
-        const p = this._use("crt");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1f(p, "uScanlines", cr.scanlines ?? 0.55);
-        this._u1f(p, "uPhosphor", cr.phosphor ?? 0.48);
-        this._u1f(p, "uCurvature", cr.curvature ?? 0.22);
-        this._u1f(p, "uVignette", cr.vignette ?? 0.42);
-        this._u1f(p, "uGlitch", cr.glitch ?? 0.25);
-        this._u1f(p, "uTime", t);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.vhs && state.vhs.enabled) {
-        const vh = state.vhs;
-        const p = this._use("vhs");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u2f(p, "uRes", w, h);
-        this._u1f(p, "uJitter", vh.jitter ?? 0.55);
-        this._u1f(p, "uChromaBleed", vh.chromaBleed ?? 0.68);
-        this._u1f(p, "uTapeNoise", vh.tapeNoise ?? 0.35);
-        this._u1f(p, "uHeadSwitch", vh.headSwitch ?? 0.55);
-        this._u1f(p, "uTime", t);
-        this._drawTo(writeFbo);
-        swap();
-      }
-
-      if (state.grain && state.grain.enabled) {
-        const gr = state.grain;
-        const p = this._use("grain");
-        this._bindTex(0, readFbo.tex);
-        this._u1i(p, "uTex", 0);
-        this._u1f(p, "uAmount", gr.amount ?? 0.34);
-        this._u1f(p, "uSize", gr.size ?? 1);
-        this._u1f(p, "uTime", t);
-        this._u1i(p, "uMode", gr.mode === "additive" ? 1 : 0);
-        this._drawTo(writeFbo);
-        swap();
+      for (let i = 0; i < order.length; i++) {
+        runPass(order[i]);
       }
 
       // Final blit to WebGL2 canvas backbuffer
