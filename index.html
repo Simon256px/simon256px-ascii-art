@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simon256px ASCII Art — Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%3E%3Crect%20width%3D'16'%20height%3D'16'%20fill%3D'%230A0A0C'%2F%3E%3Ccircle%20cx%3D'8'%20cy%3D'8'%20r%3D'4'%20fill%3D'%23D84122'%2F%3E%3C%2Fsvg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="grain-overlay" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand" id="brandHome" title="Simon256px ASCII Art">
+      <div class="brand-mark"><span class="pulse-dot"></span></div>
+      <div>
+        <div class="brand-title">SIMON256PX — ASCII ART</div>
+        <div class="brand-sub">STUDIO · LEO + PRYZM + GRAINRAD</div>
+      </div>
+    </div>
+
+    <nav class="main-nav" aria-label="Navigation principale">
+      <button id="navStudio" class="nav-link active" type="button">STUDIO</button>
+      <button id="navGallery" class="nav-link" type="button">
+        MES CRÉATIONS <span id="navWorksCount" class="nav-count">( 00 )</span>
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span id="activeWorkBadge" class="active-work-badge" title="Création active">Brouillon</span>
+      <button id="btnSaveWork" class="btn btn-primary" type="button" title="Sauvegarder dans Mes créations (Ctrl+S)">Sauvegarder</button>
+      <button id="btnSaveAsNew" class="btn btn-ghost" type="button" hidden title="Sauvegarder comme une nouvelle création">Copie</button>
+      <button id="btnLoadSampleImg" class="btn btn-ghost" type="button" title="Charger l'image de test">Img test</button>
+      <button id="btnLoadSample" class="btn btn-ghost" type="button" title="Charger la vidéo de test">Vidéo</button>
+      <button id="btnGradientMode" class="btn btn-ghost" type="button" title="Créer sans média en mode Dégradé">Dégradé</button>
+      <label class="btn btn-ink" for="fileInput" title="Importer une image, un GIF ou une vidéo">Importer</label>
+      <input id="fileInput" type="file" accept="image/*,video/*,.gif,.png,.jpg,.jpeg,.webp,.bmp,.avif,.svg,.mp4,.webm,.mov" hidden />
+    </div>
+  </header>
+
+  <!-- ==================== STUDIO VIEW ==================== -->
+  <main id="studioView" class="workspace">
+    <section class="stage-col">
+      <div class="stage-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">( 01 ) Ratio</span>
+          <div id="ratioPills" class="pill-group">
+            <button class="pill active" data-ratio="source" type="button">Source</button>
+            <button class="pill" data-ratio="16:9" type="button">16:9</button>
+            <button class="pill" data-ratio="1:1" type="button">1:1</button>
+            <button class="pill" data-ratio="4:5" type="button">4:5</button>
+            <button class="pill" data-ratio="9:16" type="button">9:16</button>
+            <button class="pill" data-ratio="4:3" type="button">4:3</button>
+          </div>
+        </div>
+        <div class="toolbar-group">
+          <button id="btnAnimate" class="btn btn-sm btn-ghost" type="button" title="Animer les effets sur image fixe">✦ Animer</button>
+          <button id="btnRandomize" class="btn btn-sm btn-ghost" type="button" title="Générer une combinaison aléatoire">⚄ Aléatoire</button>
+          <button id="btnUndo" class="btn btn-sm btn-ghost" type="button" disabled title="Annuler (Ctrl+Z)">↶</button>
+          <button id="btnRedo" class="btn btn-sm btn-ghost" type="button" disabled title="Rétablir (Ctrl+Y)">↷</button>
+        </div>
+      </div>
+
+      <div id="effectsRail" class="effects-rail" aria-label="Recettes rapides">
+        <span class="rail-label">Recettes</span>
+        <button class="chip" data-recipe="sc-vermilion" type="button">SC Vermilion</button>
+        <button class="chip" data-recipe="leo-mint" type="button">Leo Mint</button>
+        <button class="chip" data-recipe="leo-rgb" type="button">ASCII RGB</button>
+        <button class="chip" data-recipe="vt320-crt" type="button">VT320 CRT</button>
+        <button class="chip" data-recipe="gameboy-dmg" type="button">GameBoy DMG</button>
+        <button class="chip" data-recipe="vhs-tape" type="button">VHS Tape</button>
+        <button class="chip" data-recipe="pixel-sort" type="button">Pixel Sort</button>
+        <button class="chip" data-recipe="sobel-edges" type="button">Sobel Edges</button>
+        <button class="chip" data-recipe="risograph" type="button">Risograph</button>
+        <button class="chip" data-recipe="fluted-glass" type="button">Fluted Glass</button>
+        <button class="chip" data-recipe="frosted-optics" type="button">Frosted Optics</button>
+        <button class="chip" data-recipe="bayer-dither" type="button">Bayer Dither</button>
+        <button class="chip" data-recipe="halftone-print" type="button">Halftone</button>
+        <button class="chip" data-recipe="neon-plaid" type="button">Plaid</button>
+        <button class="chip" data-recipe="caustics-glow" type="button">Caustics</button>
+        <button class="chip" data-recipe="ripple-waves" type="button">Waves</button>
+        <button class="chip" data-recipe="ascii-blocks" type="button">Blocs</button>
+        <button class="chip" data-recipe="bento-mask" type="button">Bento</button>
+        <button class="chip" data-recipe="film-grain" type="button">Grain</button>
+      </div>
+
+      <div id="dropZone" class="drop-zone">
+        <canvas id="asciiCanvas" width="1120" height="630"></canvas>
+        <div id="emptyState" class="empty-state">
+          <div class="empty-kicker">( 01 ) — SIMON256PX STUDIO</div>
+          <h2 class="empty-title">Déposez une image, un GIF ou une vidéo</h2>
+          <p class="empty-sub">Moteur ASCII leo-code-art, couches &amp; effets Pryzm, dithering &amp; filtres rétro Grainrad — avec sauvegarde automatique.</p>
+          <div class="empty-actions">
+            <button id="btnLoadSampleImgEmpty" class="btn btn-primary" type="button">Image test</button>
+            <button id="btnLoadSampleEmpty" class="btn btn-ghost" type="button">Vidéo test</button>
+            <button id="btnGradientModeEmpty" class="btn btn-ghost" type="button">Dégradé seul</button>
+          </div>
+        </div>
+        <div id="statusBadge" class="status-badge" hidden>Prêt</div>
+      </div>
+
+      <div class="transport-bar">
+        <div class="transport-left">
+          <button id="btnPlayPause" class="btn btn-icon btn-ghost" type="button" disabled title="Lecture / Pause (Espace)">
+            <span id="playIcon">▶</span>
+          </button>
+          <input id="seekBar" class="seek-bar" type="range" min="0" max="1000" value="0" disabled />
+          <span id="timeDisplay" class="mono-stat">00:00 / 00:00</span>
+          <span id="gridDisplay" class="mono-stat">—</span>
+        </div>
+        <div class="export-bar">
+          <select id="exportResSelect" class="select-compact" title="Résolution d'export">
+            <option value="preview">720p</option>
+            <option value="hd" selected>HD 1280</option>
+            <option value="fhd">FHD 1920</option>
+            <option value="2k">2K 2560</option>
+          </select>
+          <button id="btnExportPng" class="btn btn-sm btn-ghost" type="button" disabled>PNG</button>
+          <button id="btnExportWebm" class="btn btn-sm btn-ghost" type="button" disabled>WebM</button>
+          <button id="btnExportSvg" class="btn btn-sm btn-ghost" type="button" disabled>SVG</button>
+          <button id="btnExportTxt" class="btn btn-sm btn-ghost" type="button" disabled>TXT</button>
+          <button id="btnExportHtml" class="btn btn-sm btn-ghost" type="button" disabled>HTML</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INSPECTOR SIDEBAR ==================== -->
+    <aside class="panel">
+      <div class="panel-head">
+        <div class="panel-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="ascii" role="tab" aria-selected="true" type="button">ASCII</button>
+          <button class="tab-btn" data-tab="layers" role="tab" aria-selected="false" type="button">Couches</button>
+          <button class="tab-btn" data-tab="effects" role="tab" aria-selected="false" type="button">Effets</button>
+          <button class="tab-btn" data-tab="grainrad" role="tab" aria-selected="false" type="button">Grainrad</button>
+        </div>
+        <button id="btnReset" class="btn btn-sm btn-ghost" type="button" title="Réinitialiser tous les réglages par défaut">Reset</button>
+      </div>
+
+      <div class="panel-body">
+        <!-- TAB 1: ASCII -->
+        <div class="tab-pane active" data-pane="ascii">
+          <details class="effect-card" open>
+            <summary>
+              <span>Moteur ASCII</span>
+              <input id="chkAsciiEnabled" type="checkbox" checked />
+            </summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="paletteSelect">Palette</label>
+                <select id="paletteSelect">
+                  <optgroup label="Signature &amp; Leo">
+                    <option value="leo-mint" selected>Leo Mint (Cyan/Menthe)</option>
+                    <option value="vermilion-sc">SC Vermilion (#D84122)</option>
+                    <option value="original-rgb">Couleurs originales (RGB)</option>
+                    <option value="mono-white">Monochrome Blanc</option>
+                    <option value="leo-warm">Leo Warm (Ambre)</option>
+                    <option value="cyber-pink">Cyber Pink</option>
+                    <option value="pryzm-aurora">Pryzm Aurora</option>
+                  </optgroup>
+                  <optgroup label="Grainrad Rétro &amp; Print">
+                    <option value="gameboy">GameBoy DMG-01 (4)</option>
+                    <option value="cga">CGA 16 Couleurs</option>
+                    <option value="pico8">PICO-8 (16)</option>
+                    <option value="c64">Commodore 64 (16)</option>
+                    <option value="cyberpunk">Cyberpunk Néon</option>
+                    <option value="risograph">Risograph Print</option>
+                    <option value="sepia">Sepia Vintage</option>
+                    <option value="newspaper">Newspaper (2)</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="asciiStyleSelect">Style de glyphes</label>
+                <select id="asciiStyleSelect">
+                  <option value="characters" selected>Caractères (Leo / Grainrad)</option>
+                  <option value="blocks">Blocs pleins</option>
+                  <option value="dots">Points lumineux</option>
+                  <option value="lines">Lignes horizontales</option>
+                  <option value="cross">Croix (+)</option>
+                  <option value="diagonal">Diagonales (/)</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="rampSelect">Jeu de caractères</label>
+                <select id="rampSelect">
+                  <option value="leo-hero" selected>Leo Hero ( .:;i=+xvAX80#@)</option>
+                  <option value="leo-water">Leo Water ( .:-~=+*#%)</option>
+                  <option value="standard">Grainrad Standard ( .:-=+*#%@)</option>
+                  <option value="detailed">Détaillé (70 car.)</option>
+                  <option value="minimal">Minimal ( .:+*#)</option>
+                  <option value="blocks">Blocs Unicode ( ░▒▓█)</option>
+                  <option value="braille">Grainrad Braille ( ⠁⠂⠃…⠿)</option>
+                  <option value="matrix">Grainrad Matrix Katakana</option>
+                  <option value="custom">Personnalisé…</option>
+                </select>
+              </div>
+              <div id="customRampWrap" class="ctrl" hidden>
+                <label for="customRampInput">Caractères perso (sombre → clair)</label>
+                <input id="customRampInput" type="text" value=" .:-=+*#%@" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="colsRange">Colonnes</label><span id="colsVal" class="ctrl-val">138</span></div>
+                <input id="colsRange" type="range" min="32" max="220" step="1" value="138" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="cellRatioRange">Ratio cellule</label><span id="cellRatioVal" class="ctrl-val">1.61</span></div>
+                <input id="cellRatioRange" type="range" min="1.0" max="2.4" step="0.005" value="1.61" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="bloomRange">Bloom / Halo</label><span id="bloomVal" class="ctrl-val">100%</span></div>
+                <input id="bloomRange" type="range" min="0" max="200" step="1" value="100" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="contrastRange">Contraste</label><span id="contrastVal" class="ctrl-val">1.15</span></div>
+                <input id="contrastRange" type="range" min="0.4" max="2.5" step="0.01" value="1.15" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="brightnessRange">Luminosité</label><span id="brightnessVal" class="ctrl-val">0.00</span></div>
+                <input id="brightnessRange" type="range" min="-0.5" max="0.5" step="0.005" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="thresholdRange">Seuil noir</label><span id="thresholdVal" class="ctrl-val">0.055</span></div>
+                <input id="thresholdRange" type="range" min="0" max="0.35" step="0.001" value="0.055" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="fpsSelect">FPS</label><span id="fpsVal" class="ctrl-val">24</span></div>
+                <select id="fpsSelect">
+                  <option value="12">12 fps</option>
+                  <option value="18">18 fps</option>
+                  <option value="24" selected>24 fps</option>
+                  <option value="30">30 fps</option>
+                  <option value="60">60 fps</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="speedRange">Vitesse</label><span id="speedVal" class="ctrl-val">1.0×</span></div>
+                <input id="speedRange" type="range" min="0.25" max="2.5" step="0.01" value="1.0" />
+              </div>
+              <div class="ctrl">
+                <label for="asciiBgSelect">Fond ASCII</label>
+                <select id="asciiBgSelect">
+                  <option value="solid" selected>Uni (#08090a)</option>
+                  <option value="transparent">Image en transparence</option>
+                </select>
+              </div>
+              <div class="check-grid">
+                <label class="check-item"><input id="chkVignette" type="checkbox" /> Vignette lat.</label>
+                <label class="check-item"><input id="chkDither" type="checkbox" checked /> Dither spatial</label>
+                <label class="check-item"><input id="chkInvert" type="checkbox" /> Inverser</label>
+                <label class="check-item"><input id="chkPureBlack" type="checkbox" /> Noir pur #000</label>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 2: COUCHES (Pryzm) -->
+        <div class="tab-pane" data-pane="layers">
+          <details class="effect-card" open>
+            <summary><span>Média / Image</span><input id="chkMediaEnabled" type="checkbox" checked /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="imgFilterSelect">Filtre photo</label>
+                <select id="imgFilterSelect">
+                  <option value="none" selected>Aucun</option>
+                  <option value="bw">Noir &amp; Blanc</option>
+                  <option value="warm">Chaud</option>
+                  <option value="cool">Froid</option>
+                  <option value="vintage">Vintage</option>
+                  <option value="vivid">Vif</option>
+                  <option value="fade">Délavé</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgScaleRange">Échelle</label><span id="imgScaleVal" class="ctrl-val">1.00×</span></div>
+                <input id="imgScaleRange" type="range" min="0.4" max="2.5" step="0.005" value="1.0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgPosXRange">Position X</label><span id="imgPosXVal" class="ctrl-val">0%</span></div>
+                <input id="imgPosXRange" type="range" min="-1" max="1" step="0.005" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgPosYRange">Position Y</label><span id="imgPosYVal" class="ctrl-val">0%</span></div>
+                <input id="imgPosYRange" type="range" min="-1" max="1" step="0.005" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgBlurRange">Flou</label><span id="imgBlurVal" class="ctrl-val">0px</span></div>
+                <input id="imgBlurRange" type="range" min="0" max="24" step="0.1" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgBrightnessRange">Luminosité</label><span id="imgBrightnessVal" class="ctrl-val">0</span></div>
+                <input id="imgBrightnessRange" type="range" min="-0.6" max="0.6" step="0.005" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgContrastRange">Contraste</label><span id="imgContrastVal" class="ctrl-val">1.00</span></div>
+                <input id="imgContrastRange" type="range" min="0.3" max="2.4" step="0.01" value="1.0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgSaturationRange">Saturation</label><span id="imgSaturationVal" class="ctrl-val">1.00</span></div>
+                <input id="imgSaturationRange" type="range" min="0" max="2.5" step="0.01" value="1.0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="imgExposureRange">Exposition</label><span id="imgExposureVal" class="ctrl-val">0.00</span></div>
+                <input id="imgExposureRange" type="range" min="-1" max="1" step="0.01" value="0" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Dégradé Pryzm</span><input id="chkGradEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="gradPresetSelect">Palette dégradé</label>
+                <select id="gradPresetSelect">
+                  <option value="leo-cyan">Leo Cyan</option>
+                  <option value="graphite">Graphite</option>
+                  <option value="aurora">Aurora</option>
+                  <option value="sunset">Sunset</option>
+                  <option value="iridescent">Iridescent</option>
+                  <option value="forest">Forest</option>
+                </select>
+              </div>
+              <div class="color-row">
+                <input id="gradColor1" type="color" value="#061116" />
+                <input id="gradColor2" type="color" value="#0d3b46" />
+                <input id="gradColor3" type="color" value="#23a89a" />
+                <input id="gradColor4" type="color" value="#b8fff1" />
+              </div>
+              <div class="ctrl">
+                <label for="gradShapeSelect">Forme</label>
+                <select id="gradShapeSelect">
+                  <option value="warped" selected>Warped Field</option>
+                  <option value="linear">Linear</option>
+                  <option value="radial">Radial</option>
+                  <option value="conic">Conic</option>
+                  <option value="mesh">Mesh</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="gradBlendSelect">Fusion</label>
+                <select id="gradBlendSelect">
+                  <option value="source-over">Normal</option>
+                  <option value="overlay" selected>Overlay</option>
+                  <option value="screen">Screen</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="color-dodge">Color Dodge</option>
+                  <option value="soft-light">Soft Light</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="gradOpacityRange">Opacité</label><span id="gradOpacityVal" class="ctrl-val">55%</span></div>
+                <input id="gradOpacityRange" type="range" min="0" max="1" step="0.005" value="0.55" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="gradWarpRange">Warp</label><span id="gradWarpVal" class="ctrl-val">0.55</span></div>
+                <input id="gradWarpRange" type="range" min="0" max="1.5" step="0.01" value="0.55" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="gradFlowRange">Flow</label><span id="gradFlowVal" class="ctrl-val">0.45</span></div>
+                <input id="gradFlowRange" type="range" min="0" max="1.5" step="0.01" value="0.45" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="gradScaleRange">Échelle</label><span id="gradScaleVal" class="ctrl-val">1.00</span></div>
+                <input id="gradScaleRange" type="range" min="0.4" max="2.5" step="0.01" value="1.0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="gradAngleRange">Angle</label><span id="gradAngleVal" class="ctrl-val">45°</span></div>
+                <input id="gradAngleRange" type="range" min="0" max="360" step="1" value="45" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Motifs / Masques</span><input id="chkPatternEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="patternLayoutSelect">Mise en page</label>
+                <select id="patternLayoutSelect">
+                  <option value="bento" selected>Bento</option>
+                  <option value="rounded">Rounded Grid</option>
+                  <option value="mosaic">Mosaic</option>
+                  <option value="circle">Circle Grid</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="patternColsRange">Colonnes</label><span id="patternColsVal" class="ctrl-val">4</span></div>
+                <input id="patternColsRange" type="range" min="2" max="8" step="1" value="4" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="patternRowsRange">Lignes</label><span id="patternRowsVal" class="ctrl-val">3</span></div>
+                <input id="patternRowsRange" type="range" min="2" max="8" step="1" value="3" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="patternGapRange">Espacement</label><span id="patternGapVal" class="ctrl-val">14px</span></div>
+                <input id="patternGapRange" type="range" min="0" max="40" step="1" value="14" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="patternRadiusRange">Arrondi</label><span id="patternRadiusVal" class="ctrl-val">18px</span></div>
+                <input id="patternRadiusRange" type="range" min="0" max="60" step="1" value="18" />
+              </div>
+              <div class="ctrl">
+                <label for="patternGapColor">Couleur fond</label>
+                <input id="patternGapColor" type="color" value="#0a0a0c" />
+              </div>
+              <button id="btnShufflePattern" class="btn btn-sm btn-ghost" type="button">⚄ Mélanger la grille</button>
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 3: EFFETS (Pryzm) -->
+        <div class="tab-pane" data-pane="effects">
+          <details class="effect-card">
+            <summary><span>Optics</span><input id="chkOpticsEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="opticsSoftnessRange">Softness</label><span id="opticsSoftnessVal" class="ctrl-val">0.00</span></div>
+                <input id="opticsSoftnessRange" type="range" min="0" max="1" step="0.005" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="opticsAberrationRange">Aberration chrom.</label><span id="opticsAberrationVal" class="ctrl-val">0.35</span></div>
+                <input id="opticsAberrationRange" type="range" min="0" max="1" step="0.005" value="0.35" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Glass Distortion</span><input id="chkGlassEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="glassModeSelect">Type de verre</label>
+                <select id="glassModeSelect">
+                  <option value="fluted" selected>Fluted (Cannelé)</option>
+                  <option value="mosaic">Mosaic</option>
+                  <option value="ripple">Ripple</option>
+                  <option value="frosted">Frosted (Dépoli)</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="glassAmountRange">Intensité</label><span id="glassAmountVal" class="ctrl-val">0.55</span></div>
+                <input id="glassAmountRange" type="range" min="0" max="1" step="0.005" value="0.55" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="glassStripsRange">Bandes</label><span id="glassStripsVal" class="ctrl-val">24</span></div>
+                <input id="glassStripsRange" type="range" min="4" max="80" step="1" value="24" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="glassShadowsRange">Ombres</label><span id="glassShadowsVal" class="ctrl-val">0.40</span></div>
+                <input id="glassShadowsRange" type="range" min="0" max="1" step="0.005" value="0.4" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="glassHighlightsRange">Reflets</label><span id="glassHighlightsVal" class="ctrl-val">0.40</span></div>
+                <input id="glassHighlightsRange" type="range" min="0" max="1" step="0.005" value="0.4" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Light</span><input id="chkLightEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="lightModeSelect">Mode lumière</label>
+                <select id="lightModeSelect">
+                  <option value="glow" selected>Glow</option>
+                  <option value="rays">Light Rays</option>
+                  <option value="iridescence">Iridescence</option>
+                  <option value="caustics">Caustics</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="lightIntensityRange">Intensité</label><span id="lightIntensityVal" class="ctrl-val">0.60</span></div>
+                <input id="lightIntensityRange" type="range" min="0" max="1" step="0.005" value="0.6" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="lightRadiusRange">Rayon</label><span id="lightRadiusVal" class="ctrl-val">0.55</span></div>
+                <input id="lightRadiusRange" type="range" min="0.15" max="1.2" step="0.005" value="0.55" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="lightSourceXRange">Source X</label><span id="lightSourceXVal" class="ctrl-val">50%</span></div>
+                <input id="lightSourceXRange" type="range" min="0" max="1" step="0.005" value="0.5" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="lightSourceYRange">Source Y</label><span id="lightSourceYVal" class="ctrl-val">35%</span></div>
+                <input id="lightSourceYRange" type="range" min="0" max="1" step="0.005" value="0.35" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Waves</span><input id="chkWavesEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="wavesDisplaceRange">Amplitude</label><span id="wavesDisplaceVal" class="ctrl-val">0.45</span></div>
+                <input id="wavesDisplaceRange" type="range" min="0" max="1" step="0.005" value="0.45" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="wavesFreqRange">Fréquence</label><span id="wavesFreqVal" class="ctrl-val">0.40</span></div>
+                <input id="wavesFreqRange" type="range" min="0.05" max="1" step="0.005" value="0.4" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="wavesSharpRange">Netteté</label><span id="wavesSharpVal" class="ctrl-val">0.25</span></div>
+                <input id="wavesSharpRange" type="range" min="0" max="1" step="0.005" value="0.25" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="wavesPhaseRange">Phase</label><span id="wavesPhaseVal" class="ctrl-val">0.00</span></div>
+                <input id="wavesPhaseRange" type="range" min="0" max="6.28" step="0.01" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="wavesFalloffRange">Atténuation</label><span id="wavesFalloffVal" class="ctrl-val">0.35</span></div>
+                <input id="wavesFalloffRange" type="range" min="0" max="1" step="0.005" value="0.35" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Pixelate</span><input id="chkPixelateEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="pixelateSizeRange">Résolution</label><span id="pixelateSizeVal" class="ctrl-val">64</span></div>
+                <input id="pixelateSizeRange" type="range" min="12" max="200" step="1" value="64" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Dither <span class="effect-card-tag">+GRAINRAD</span></span><input id="chkDitherEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="ditherAlgoSelect">Algorithme</label>
+                <select id="ditherAlgoSelect">
+                  <optgroup label="Ordonné (Pryzm / Grainrad)">
+                    <option value="bayer" selected>Bayer (Ordonné)</option>
+                    <option value="blue">Blue Noise</option>
+                    <option value="white">White Noise</option>
+                  </optgroup>
+                  <optgroup label="Diffusion d'erreur (Grainrad)">
+                    <option value="floyd-steinberg">Floyd-Steinberg</option>
+                    <option value="atkinson">Atkinson (Mac Classic)</option>
+                    <option value="stucki">Stucki</option>
+                    <option value="sierra">Sierra Lite</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="ditherPaletteSelect">Palette rétro (Grainrad)</label>
+                <select id="ditherPaletteSelect">
+                  <option value="none" selected>Aucune (Quantif. libre)</option>
+                  <option value="vermilion-sc">SC Vermilion</option>
+                  <option value="gameboy">GameBoy (4)</option>
+                  <option value="cga">CGA (16)</option>
+                  <option value="pico8">PICO-8 (16)</option>
+                  <option value="c64">Commodore 64 (16)</option>
+                  <option value="cyberpunk">Cyberpunk (6)</option>
+                  <option value="risograph">Risograph (5)</option>
+                  <option value="sepia">Sepia (6)</option>
+                  <option value="newspaper">Newspaper (2)</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="ditherMatrixSelect">Matrice Bayer</label>
+                <select id="ditherMatrixSelect">
+                  <option value="2">2×2 (Grossier)</option>
+                  <option value="4" selected>4×4 (Moyen)</option>
+                  <option value="8">8×8 (Fin)</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="ditherLevelsRange">Niveaux</label><span id="ditherLevelsVal" class="ctrl-val">4</span></div>
+                <input id="ditherLevelsRange" type="range" min="2" max="16" step="1" value="4" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="ditherPatRange">Échelle pixel</label><span id="ditherPatVal" class="ctrl-val">2</span></div>
+                <input id="ditherPatRange" type="range" min="1" max="8" step="1" value="2" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="ditherStrengthRange">Intensité</label><span id="ditherStrengthVal" class="ctrl-val">0.85</span></div>
+                <input id="ditherStrengthRange" type="range" min="0" max="1" step="0.01" value="0.85" />
+              </div>
+              <div class="ctrl">
+                <label for="ditherQuantizeSelect">Quantification</label>
+                <select id="ditherQuantizeSelect">
+                  <option value="rgb" selected>RGB</option>
+                  <option value="luma">Luminance</option>
+                </select>
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Halftone</span><input id="chkHalftoneEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="halftoneStyleSelect">Forme</label>
+                <select id="halftoneStyleSelect">
+                  <option value="dots" selected>Points</option>
+                  <option value="rings">Anneaux</option>
+                  <option value="squares">Carrés</option>
+                  <option value="triangles">Triangles</option>
+                  <option value="rhombus">Losanges</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="halftoneColorSelect">Couleur</label>
+                <select id="halftoneColorSelect">
+                  <option value="source" selected>Source</option>
+                  <option value="mono">Monochrome</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="halftoneCellRange">Taille cellule</label><span id="halftoneCellVal" class="ctrl-val">16px</span></div>
+                <input id="halftoneCellRange" type="range" min="6" max="42" step="1" value="16" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="halftoneDotRange">Échelle point</label><span id="halftoneDotVal" class="ctrl-val">0.85</span></div>
+                <input id="halftoneDotRange" type="range" min="0.2" max="1.4" step="0.01" value="0.85" />
+              </div>
+              <label class="check-item"><input id="chkHalftoneStagger" type="checkbox" checked /> Quinconce</label>
+              <div class="ctrl">
+                <label for="halftonePaperColor">Fond papier</label>
+                <input id="halftonePaperColor" type="color" value="#0a0a0c" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Plaid</span><input id="chkPlaidEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="plaidColRange">Colonnes</label><span id="plaidColVal" class="ctrl-val">44px</span></div>
+                <input id="plaidColRange" type="range" min="12" max="120" step="1" value="44" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="plaidRowRange">Lignes</label><span id="plaidRowVal" class="ctrl-val">44px</span></div>
+                <input id="plaidRowRange" type="range" min="12" max="120" step="1" value="44" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="plaidBandRange">Largeur bande</label><span id="plaidBandVal" class="ctrl-val">0.45</span></div>
+                <input id="plaidBandRange" type="range" min="0.1" max="1" step="0.01" value="0.45" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="plaidAngleRange">Angle</label><span id="plaidAngleVal" class="ctrl-val">0°</span></div>
+                <input id="plaidAngleRange" type="range" min="-90" max="90" step="1" value="0" />
+              </div>
+              <div class="ctrl">
+                <label for="plaidBlendSelect">Fusion</label>
+                <select id="plaidBlendSelect">
+                  <option value="screen" selected>Screen</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="lighter">Add</option>
+                  <option value="multiply">Multiply</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="plaidColorSelect">Couleur</label>
+                <select id="plaidColorSelect">
+                  <option value="source" selected>Source</option>
+                  <option value="mono">Monochrome</option>
+                </select>
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Film Grain</span><input id="chkGrainEnabled" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grainAmountRange">Quantité</label><span id="grainAmountVal" class="ctrl-val">0.12</span></div>
+                <input id="grainAmountRange" type="range" min="0" max="0.5" step="0.002" value="0.12" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grainSizeRange">Taille grain</label><span id="grainSizeVal" class="ctrl-val">1.2</span></div>
+                <input id="grainSizeRange" type="range" min="1" max="4" step="0.05" value="1.2" />
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- TAB 4: GRAINRAD (Preprocessing, Artistic Filters & CRT/VHS Post-Processing) -->
+        <div class="tab-pane" data-pane="grainrad">
+          <details class="effect-card" open>
+            <summary><span>Prétraitement <span class="effect-card-tag">GRAINRAD</span></span></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="grColorModeSelect">Mode couleur</label>
+                <select id="grColorModeSelect">
+                  <option value="color" selected>Couleur</option>
+                  <option value="grayscale">Niveaux de gris</option>
+                  <option value="sepia">Sépia</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grHueRange">Rotation Teinte (Hue)</label><span id="grHueVal" class="ctrl-val">0°</span></div>
+                <input id="grHueRange" type="range" min="-180" max="180" step="1" value="0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grGammaRange">Gamma</label><span id="grGammaVal" class="ctrl-val">1.00</span></div>
+                <input id="grGammaRange" type="range" min="0.4" max="2.4" step="0.01" value="1.0" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grSharpnessRange">Netteté (Sharpen)</label><span id="grSharpnessVal" class="ctrl-val">0.00</span></div>
+                <input id="grSharpnessRange" type="range" min="0" max="2" step="0.01" value="0" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>CRT · Scanlines &amp; Phosphor</span><input id="chkGrScanlines" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grScanlinesOpacityRange">Opacité Scanlines</label><span id="grScanlinesOpacityVal" class="ctrl-val">0.28</span></div>
+                <input id="grScanlinesOpacityRange" type="range" min="0" max="0.8" step="0.005" value="0.28" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grScanlinesSpacingRange">Espacement</label><span id="grScanlinesSpacingVal" class="ctrl-val">4px</span></div>
+                <input id="grScanlinesSpacingRange" type="range" min="2" max="10" step="1" value="4" />
+              </div>
+              <label class="check-item"><input id="chkGrCrtCurve" type="checkbox" /> Courbure écran CRT</label>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grCrtCurveRange">Courbure CRT</label><span id="grCrtCurveVal" class="ctrl-val">0.18</span></div>
+                <input id="grCrtCurveRange" type="range" min="0" max="0.6" step="0.005" value="0.18" />
+              </div>
+              <label class="check-item"><input id="chkGrPhosphor" type="checkbox" /> Teinte Phosphor</label>
+              <div class="ctrl">
+                <label for="grPhosphorColorSelect">Couleur Phosphor</label>
+                <select id="grPhosphorColorSelect">
+                  <option value="green" selected>Vert Terminal (#33ff66)</option>
+                  <option value="amber">Ambre VT320 (#ffb020)</option>
+                  <option value="cyan">Cyan CRT (#28f0e4)</option>
+                  <option value="vermilion">SC Vermilion (#d84122)</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grPhosphorStrengthRange">Intensité Phosphor</label><span id="grPhosphorStrengthVal" class="ctrl-val">0.65</span></div>
+                <input id="grPhosphorStrengthRange" type="range" min="0" max="1" step="0.01" value="0.65" />
+              </div>
+              <label class="check-item"><input id="chkGrGlitch" type="checkbox" /> Glitch horizontal</label>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grGlitchRange">Intensité Glitch</label><span id="grGlitchVal" class="ctrl-val">0.35</span></div>
+                <input id="grGlitchRange" type="range" min="0" max="1" step="0.01" value="0.35" />
+              </div>
+              <label class="check-item"><input id="chkGrVignette" type="checkbox" /> Vignette radiale</label>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grVignetteRange">Vignette</label><span id="grVignetteVal" class="ctrl-val">0.50</span></div>
+                <input id="grVignetteRange" type="range" min="0" max="1" step="0.01" value="0.5" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>VHS Tape</span><input id="chkGrVhs" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grVhsDistortionRange">Distorsion</label><span id="grVhsDistortionVal" class="ctrl-val">0.45</span></div>
+                <input id="grVhsDistortionRange" type="range" min="0" max="1" step="0.01" value="0.45" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grVhsBleedRange">Color Bleed</label><span id="grVhsBleedVal" class="ctrl-val">0.50</span></div>
+                <input id="grVhsBleedRange" type="range" min="0" max="1" step="0.01" value="0.5" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grVhsNoiseRange">Bruit bande</label><span id="grVhsNoiseVal" class="ctrl-val">0.28</span></div>
+                <input id="grVhsNoiseRange" type="range" min="0" max="1" step="0.005" value="0.28" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grVhsTrackingRange">Erreur Tracking</label><span id="grVhsTrackingVal" class="ctrl-val">0.25</span></div>
+                <input id="grVhsTrackingRange" type="range" min="0" max="1" step="0.01" value="0.25" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Pixel Sort</span><input id="chkGrPixelSort" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="grPixelSortDirSelect">Direction</label>
+                <select id="grPixelSortDirSelect">
+                  <option value="horizontal" selected>Horizontale</option>
+                  <option value="vertical">Verticale</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grPixelSortThreshRange">Seuil</label><span id="grPixelSortThreshVal" class="ctrl-val">0.35</span></div>
+                <input id="grPixelSortThreshRange" type="range" min="0.05" max="0.9" step="0.005" value="0.35" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grPixelSortStrengthRange">Intensité</label><span id="grPixelSortStrengthVal" class="ctrl-val">0.75</span></div>
+                <input id="grPixelSortStrengthRange" type="range" min="0" max="1" step="0.01" value="0.75" />
+              </div>
+              <label class="check-item"><input id="chkGrPixelSortReverse" type="checkbox" /> Sens inversé</label>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Edge Detection</span><input id="chkGrEdge" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="grEdgeMethodSelect">Algorithme</label>
+                <select id="grEdgeMethodSelect">
+                  <option value="sobel" selected>Sobel</option>
+                  <option value="prewitt">Prewitt</option>
+                  <option value="laplacian">Laplacian</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <label for="grEdgeColorSelect">Couleur contours</label>
+                <select id="grEdgeColorSelect">
+                  <option value="source" selected>Source</option>
+                  <option value="mono">Blanc éditorial</option>
+                  <option value="accent">SC Vermilion</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grEdgeThreshRange">Seuil</label><span id="grEdgeThreshVal" class="ctrl-val">0.18</span></div>
+                <input id="grEdgeThreshRange" type="range" min="0.02" max="0.8" step="0.005" value="0.18" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grEdgeMixRange">Mélange</label><span id="grEdgeMixVal" class="ctrl-val">0.85</span></div>
+                <input id="grEdgeMixRange" type="range" min="0" max="1" step="0.01" value="0.85" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Contour · Isolines</span><input id="chkGrContour" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <label for="grContourFillSelect">Rendu</label>
+                <select id="grContourFillSelect">
+                  <option value="bands" selected>Bandes remplies</option>
+                  <option value="lines">Lignes seules</option>
+                </select>
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grContourLevelsRange">Niveaux</label><span id="grContourLevelsVal" class="ctrl-val">7</span></div>
+                <input id="grContourLevelsRange" type="range" min="3" max="16" step="1" value="7" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Crosshatch (Gravure)</span><input id="chkGrCrosshatch" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grCrosshatchSpacingRange">Espacement</label><span id="grCrosshatchSpacingVal" class="ctrl-val">8px</span></div>
+                <input id="grCrosshatchSpacingRange" type="range" min="4" max="18" step="1" value="8" />
+              </div>
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grCrosshatchWeightRange">Épaisseur trait</label><span id="grCrosshatchWeightVal" class="ctrl-val">1.1</span></div>
+                <input id="grCrosshatchWeightRange" type="range" min="0.5" max="2.5" step="0.02" value="1.1" />
+              </div>
+            </div>
+          </details>
+
+          <details class="effect-card">
+            <summary><span>Threshold / Duotone</span><input id="chkGrThreshold" type="checkbox" /></summary>
+            <div class="card-body">
+              <div class="ctrl">
+                <div class="ctrl-row"><label for="grThresholdPointRange">Seuil</label><span id="grThresholdPointVal" class="ctrl-val">0.50</span></div>
+                <input id="grThresholdPointRange" type="range" min="0.05" max="0.95" step="0.005" value="0.5" />
+              </div>
+              <div class="color-row-2">
+                <div class="ctrl"><label for="grThresholdFg">Clair</label><input id="grThresholdFg" type="color" value="#E9E9E4" /></div>
+                <div class="ctrl"><label for="grThresholdBg">Sombre</label><input id="grThresholdBg" type="color" value="#0A0A0C" /></div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="panel-foot">
+        <span id="sourceInfo">Aucune source chargée</span>
+        <span class="persist-pill" title="Vos réglages sont conservés automatiquement">AUTO-SAVE</span>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ==================== MES CRÉATIONS GALLERY VIEW ==================== -->
+  <section id="galleryView" class="gallery-view" hidden>
+    <div class="gallery-header">
+      <div>
+        <div class="gallery-kicker">( 02 ) — ARCHIVE LOCALE · INDEXEDDB</div>
+        <h1 class="gallery-title">Mes créations</h1>
+        <p class="gallery-subtitle">Tout ce que vous avez sauvegardé, avec l'image source et tous les réglages intacts. Ouvrez une carte pour reprendre exactement où vous vous êtes arrêté.</p>
+      </div>
+      <div class="gallery-header-right">
+        <div id="galleryFilters" class="gallery-filters">
+          <button class="gallery-filter-btn active" data-filter="all" type="button">Tout</button>
+          <button class="gallery-filter-btn" data-filter="image" type="button">Images</button>
+          <button class="gallery-filter-btn" data-filter="motion" type="button">Vidéos / GIF</button>
+          <button class="gallery-filter-btn" data-filter="gradient" type="button">Dégradés</button>
+        </div>
+        <button id="btnNewWork" class="btn btn-ink" type="button">+ Nouveau</button>
+      </div>
+    </div>
+
+    <div id="worksGrid" class="works-grid"></div>
+
+    <div id="galleryEmpty" class="gallery-empty" hidden>
+      <div class="empty-kicker">( 00 ) — AUCUNE CRÉATION</div>
+      <h2 class="empty-title">Votre archive est vide pour le moment</h2>
+      <p class="empty-sub">Retouchez une image, un GIF ou un dégradé dans le Studio puis cliquez sur « Sauvegarder » pour la retrouver ici avec tous ses paramètres.</p>
+      <button id="btnEmptyGoStudio" class="btn btn-primary" type="button">Ouvrir le Studio</button>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL SAVE / RENAME ==================== -->
+  <div id="workModal" class="modal-backdrop" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
+      <div id="workModalKicker" class="modal-kicker">( SAUVEGARDE )</div>
+      <h3 id="workModalTitle" class="modal-title">Nommer la création</h3>
+      <div class="ctrl">
+        <label for="workModalInput">Titre</label>
+        <input id="workModalInput" type="text" placeholder="Ex. Indigo Mist, Portrait CRT..." />
+      </div>
+      <div class="modal-actions">
+        <button id="btnModalCancel" class="btn btn-ghost" type="button">Annuler</button>
+        <button id="btnModalConfirm" class="btn btn-primary" type="button">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="gif-decoder.js"></script>
+  <script src="works-store.js"></script>
+  <script src="grainrad-effects.js"></script>
+  <script src="pryzm-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
