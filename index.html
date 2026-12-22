@@ -174,7 +174,19 @@
         </div>
         <p class="editorial-lead">Every card below is rendered live through the unified 256px pipeline. Click any study to load its full stack into the Studio.</p>
       </div>
+      <div class="index-filters" role="group" aria-label="Filter looks">
+        <button type="button" class="mini-pill active" data-index-filter="all">ALL <span id="indexCountAll"></span></button>
+        <button type="button" class="mini-pill" data-index-filter="studio">256PX <span id="indexCountStudio"></span></button>
+        <button type="button" class="mini-pill" data-index-filter="pryzm">PRYZM <span id="indexCountPryzm"></span></button>
+      </div>
       <div class="index-collage-grid" id="indexCollageGrid"></div>
+      <div class="index-section-pryzm" id="indexPryzmSection">
+        <div class="index-section-head">
+          <p class="eyebrow">PRYZM — SAVED LOOKS</p>
+          <p class="index-section-lead">Tes looks de pryzm.design / My work, convertis en réglages 256px. Un clic les ouvre dans le Studio (image source chargée automatiquement).</p>
+        </div>
+        <div class="index-collage-grid" id="indexPryzmGrid"></div>
+      </div>
     </section>
 
     <!-- VIEW 3: MY WORK (IndexedDB Saved Creations) -->
@@ -186,6 +198,7 @@
         </div>
         <div class="works-toolbar">
           <input type="search" id="worksSearchInput" class="search-pill" placeholder="Filter creations..." />
+          <button type="button" class="pill-cta pill-cta-outline-light" id="btnReimportPryzm" title="Restaurer les 9 looks Pryzm dans Mes créations">RÉIMPORTER PRYZM</button>
           <button type="button" class="pill-cta pill-cta-white" id="btnSaveFromWorks">+ SAVE CURRENT</button>
         </div>
       </div>
@@ -319,6 +332,7 @@
 
   <script src="./gif-decoder.js"></script>
   <script src="./works-store.js"></script>
+  <script src="./pryzm-saves.js"></script>
   <script src="./webgl2-pipeline.js"></script>
   <script src="./engine-256px.js"></script>
   <script src="./app.js"></script>

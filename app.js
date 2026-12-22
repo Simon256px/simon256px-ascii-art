@@ -16,7 +16,7 @@
   // ---- Declarative Control Schema for All 19 Modules ----
   const MODULE_CONTROLS = {
     gradient: [
-      { key: "mode", label: "Mode", type: "seg", options: ["aurora", "linear", "radial", "conic"] },
+      { key: "mode", label: "Mode", type: "seg", options: ["aurora", "linear", "radial", "conic", "warped"] },
       { key: "color1", label: "Color 1", type: "color" },
       { key: "color2", label: "Color 2", type: "color" },
       { key: "color3", label: "Color 3", type: "color" },
@@ -73,6 +73,7 @@
       { key: "chromatic", label: "Chromatic RGB", type: "range", min: 0, max: 28, step: 0.5 },
       { key: "barrel", label: "Barrel / Fisheye", type: "range", min: -0.6, max: 0.8, step: 0.01 },
       { key: "prism", label: "Prism Dispersion", type: "range", min: 0, max: 1.5, step: 0.02 },
+      { key: "softness", label: "Softness (blur)", type: "range", min: 0, max: 1, step: 0.01 },
     ],
     waves: [
       { key: "mode", label: "Mode", type: "seg", options: ["ripple", "sineH", "sineV", "swirl", "drift"] },
@@ -81,18 +82,23 @@
       { key: "speed", label: "Speed", type: "range", min: 0, max: 3, step: 0.05 },
     ],
     glass: [
-      { key: "mode", label: "Mode", type: "seg", options: ["fluted", "mosaic", "ripple", "frosted"] },
+      { key: "mode", label: "Mode", type: "seg", options: ["fluted", "reeded", "mosaic", "ripple", "frosted"] },
       { key: "ribs", label: "Ribs / Tiles", type: "range", min: 6, max: 64, step: 1 },
       { key: "refraction", label: "Refraction", type: "range", min: 0, max: 1.8, step: 0.02 },
       { key: "highlight", label: "Highlight", type: "range", min: 0, max: 1, step: 0.02 },
       { key: "shadow", label: "Shadow", type: "range", min: 0, max: 1, step: 0.02 },
       { key: "blur", label: "Frosted Blur", type: "range", min: 1, max: 16, step: 0.5 },
+      { key: "bump", label: "Frosted Bump", type: "range", min: 0, max: 1.5, step: 0.02 },
     ],
     pixelate: [
       { key: "mode", label: "Mode", type: "seg", options: ["square", "mosaic", "diamond"] },
       { key: "size", label: "Cell Size", type: "range", min: 3, max: 48, step: 1 },
+      { key: "rows", label: "Rows (0 = use size)", type: "range", min: 0, max: 256, step: 1 },
     ],
     plaid: [
+      { key: "mode", label: "Mode", type: "seg", options: ["weave", "lines"] },
+      { key: "columnSize", label: "Line Spacing", type: "range", min: 6, max: 120, step: 1 },
+      { key: "columnStrength", label: "Line Strength", type: "range", min: 0, max: 1, step: 0.02 },
       { key: "scale", label: "Weave Scale", type: "range", min: 6, max: 72, step: 1 },
       { key: "strength", label: "Strength", type: "range", min: 0.1, max: 1, step: 0.02 },
       { key: "mix", label: "Mix", type: "range", min: 0.1, max: 1, step: 0.02 },
@@ -114,14 +120,21 @@
     ],
     halftone: [
       { key: "mode", label: "Color Mode", type: "seg", options: ["color", "mono", "cmyk"] },
-      { key: "shape", label: "Shape", type: "seg", options: ["dot", "line"] },
+      { key: "style", label: "Style", type: "seg", options: ["classic", "dots", "rings", "grid"] },
+      { key: "dotScale", label: "Dot Scale", type: "range", min: 0.1, max: 1.5, step: 0.01 },
+      { key: "paper", label: "Paper", type: "range", min: 0, max: 1, step: 0.01 },
+      { key: "emboss", label: "Emboss (grid)", type: "range", min: 0, max: 1, step: 0.02 },
+      { key: "shape", label: "Shape (classic)", type: "seg", options: ["dot", "line"] },
       { key: "cellSize", label: "Dot Size", type: "range", min: 4, max: 24, step: 1 },
       { key: "contrast", label: "Contrast", type: "range", min: 0.5, max: 2.2, step: 0.05 },
       { key: "bgColor", label: "Background", type: "color" },
       { key: "inkColor", label: "Mono Ink", type: "color" },
     ],
     dither: [
-      { key: "algorithm", label: "Algorithm", type: "seg", options: ["floyd", "bayer4", "atkinson", "stucki", "sierra"] },
+      { key: "algorithm", label: "Algorithm", type: "seg", options: ["floyd", "bayer4", "atkinson", "stucki", "sierra", "levels"] },
+      { key: "levels", label: "Levels (levels mode)", type: "range", min: 2, max: 16, step: 1 },
+      { key: "matrix", label: "Matrix (levels mode)", type: "seg", options: ["bayer4", "bayer8", "blue"] },
+      { key: "quantize", label: "Quantize (levels mode)", type: "seg", options: ["luma", "rgb"] },
       { key: "palette", label: "Palette", type: "select", options: ["custom", ...Object.keys(Engine.PALETTES)] },
       { key: "scale", label: "Pixel Scale", type: "range", min: 1, max: 5, step: 1 },
       { key: "strength", label: "Strength", type: "range", min: 0.2, max: 1.5, step: 0.05 },
@@ -233,6 +246,7 @@
   let gifIdx = 0;
   let gifAccMs = 0;
   let gifPlaying = true;
+  let quietMediaToast = false;
 
   // Clock & FPS
   let clockSec = 0;
@@ -391,6 +405,7 @@
     state.extractedPalette = colors.slice();
 
     if (target === "all" || target === "gradient") {
+      state.gradient.stops = null;
       state.gradient.color1 = colors[0];
       state.gradient.color2 = colors[2];
       state.gradient.color3 = colors[3];
@@ -597,6 +612,21 @@
       btn.addEventListener("click", () => applyPreset(preset.id));
       wrap.appendChild(btn);
     });
+    if (PRYZM_LOOKS.length) {
+      const sub = document.createElement("div");
+      sub.className = "rail-subhead";
+      sub.textContent = `PRYZM · ${PRYZM_LOOKS.length}`;
+      wrap.appendChild(sub);
+      PRYZM_LOOKS.forEach((look) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "look-chip look-chip-pryzm" + (activePresetId === look.id ? " active" : "");
+        btn.textContent = look.title;
+        btn.dataset.pryzmId = look.id;
+        btn.addEventListener("click", () => applyPryzmLook(look.id));
+        wrap.appendChild(btn);
+      });
+    }
   }
 
   // ---- Right Rail: Inspector ----
@@ -834,6 +864,7 @@
         inp.value = modState[ctrl.key];
         inp.addEventListener("input", () => {
           modState[ctrl.key] = inp.value.toUpperCase();
+          if (modMeta.id === "gradient" && /^color\d$/.test(ctrl.key)) modState.stops = null; // editing a 4-colour slot leaves multi-stop mode
           hex.textContent = modState[ctrl.key];
           if (!modState.enabled) modState.enabled = true;
           renderNow();
@@ -963,6 +994,7 @@
 
   // ---- View Switching ----
   let indexBuilt = false;
+  let indexFilter = "all";
   function openView(viewName) {
     currentView = viewName;
     $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
@@ -974,6 +1006,59 @@
     if (viewName === "my-work") {
       refreshWorksGrid();
     }
+  }
+
+  function setIndexFilter(filter) {
+    indexFilter = filter;
+    $$("[data-index-filter]").forEach((b) => b.classList.toggle("active", b.dataset.indexFilter === filter));
+    const studioGrid = $("#indexCollageGrid");
+    const pryzmSec = $("#indexPryzmSection");
+    studioGrid.hidden = filter === "pryzm";
+    if (pryzmSec) pryzmSec.hidden = filter === "studio" || !PRYZM_LOOKS.length;
+  }
+
+  function buildPryzmIndexSection() {
+    const sec = $("#indexPryzmSection");
+    const grid = $("#indexPryzmGrid");
+    if (!sec || !grid) return;
+    grid.innerHTML = "";
+    PRYZM_LOOKS.forEach((look) => {
+      const card = document.createElement("article");
+      card.className = "preset-card preset-card-pryzm";
+      card.dataset.presetId = look.id;
+      card.dataset.pryzmId = look.id;
+
+      const c = document.createElement("canvas");
+      c.className = "preset-card-canvas";
+      c.width = 400;
+      c.height = 240;
+      renderPryzmThumb(look, 400, 240, false).then((src) => {
+        const g2 = c.getContext("2d");
+        g2.drawImage(src, 0, 0, 400, 240);
+      });
+
+      const meta = document.createElement("div");
+      meta.className = "preset-card-meta";
+      const left = document.createElement("div");
+      const name = document.createElement("div");
+      name.className = "preset-card-name";
+      name.textContent = look.title;
+      const tag = document.createElement("div");
+      tag.className = "preset-card-tag";
+      tag.textContent = `${look.tag} · ${look.savedLabel}`;
+      left.append(name, tag);
+      const sw = document.createElement("div");
+      sw.className = "preset-card-swatches";
+      (look.swatches || []).slice(0, 5).forEach((hex) => {
+        const dot = document.createElement("i");
+        dot.style.backgroundColor = hex;
+        sw.appendChild(dot);
+      });
+      meta.append(left, sw);
+      card.append(c, meta);
+      card.addEventListener("click", () => applyPryzmLook(look.id));
+      grid.appendChild(card);
+    });
   }
 
   function buildIndexGallery() {
@@ -1019,6 +1104,14 @@
       card.addEventListener("click", () => applyPreset(preset.id));
       grid.appendChild(card);
     });
+    buildPryzmIndexSection();
+    const cAll = $("#indexCountAll");
+    const cStudio = $("#indexCountStudio");
+    const cPryzm = $("#indexCountPryzm");
+    if (cAll) cAll.textContent = `(${Engine.PRESETS.length + PRYZM_LOOKS.length})`;
+    if (cStudio) cStudio.textContent = `(${Engine.PRESETS.length})`;
+    if (cPryzm) cPryzm.textContent = `(${PRYZM_LOOKS.length})`;
+    setIndexFilter(indexFilter);
   }
 
   // ---- Media Loading (Image / Video / Animated GIF) ----
@@ -1068,21 +1161,47 @@
       updateMetaStrip();
       showToast(`Loaded video: ${mediaName}`);
     } else {
-      const img = new Image();
-      img.onload = () => {
-        mediaEl = img;
-        mediaType = "image";
-        $("#mediaScrubBar").hidden = true;
-        $("#btnClearMedia").hidden = false;
-        renderNow();
-        updateMetaStrip();
-        showToast(`Loaded image: ${mediaName}`);
-      };
-      img.src = url;
+      await new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          mediaEl = img;
+          mediaType = "image";
+          $("#mediaScrubBar").hidden = true;
+          $("#btnClearMedia").hidden = false;
+          renderNow();
+          updateMetaStrip();
+          if (!quietMediaToast) showToast(`Loaded image: ${mediaName}`);
+          resolve();
+        };
+        img.onerror = () => resolve();
+        img.src = url;
+      });
     }
   }
 
-  function clearMedia() {
+  // Load a bundled / remote image by URL as the studio media source (used by Pryzm looks).
+  async function loadMediaFromUrl(url, name, quiet = true) {
+    let blob = null;
+    try {
+      const res = await fetch(url, { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      blob = await res.blob();
+    } catch (err) {
+      console.warn("Image source indisponible :", url, err);
+      showToast("Image source introuvable — lance start.bat (serveur local) pour la charger");
+      return false;
+    }
+    const file = new File([blob], name || url.split("/").pop(), { type: blob.type || "image/png" });
+    quietMediaToast = quiet;
+    try {
+      await loadMediaFile(file);
+    } finally {
+      quietMediaToast = false;
+    }
+    return true;
+  }
+
+  function clearMedia(silent = false) {
     if (mediaEl && mediaType === "video") {
       try { mediaEl.pause(); } catch (_) {}
     }
@@ -1095,7 +1214,7 @@
     $("#btnClearMedia").hidden = true;
     renderNow();
     updateMetaStrip();
-    showToast("Media removed");
+    if (!silent) showToast("Media removed");
   }
 
   // ---- IndexedDB My Work ----
@@ -1162,7 +1281,9 @@
 
       const date = document.createElement("div");
       date.className = "work-date";
-      date.textContent = new Date(w.updatedAt || Date.now()).toLocaleString();
+      date.textContent = w.origin === "pryzm"
+        ? `Pryzm · ${new Date(w.createdAt || w.updatedAt || Date.now()).toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" })}`
+        : new Date(w.updatedAt || Date.now()).toLocaleString();
 
       const actions = document.createElement("div");
       actions.className = "work-actions";
@@ -1186,7 +1307,7 @@
           }
         }),
         mkBtn("DUPLICATE", async () => {
-          await Store.saveWork({ ...w, id: null, title: w.title + " Copy" });
+          await Store.saveWork({ ...w, id: null, origin: null, title: w.title + " Copy" });
           refreshWorksGrid();
         }),
         mkBtn("JSON", () => {
@@ -1200,6 +1321,12 @@
       );
 
       body.append(title, date, actions);
+      if (w.origin === "pryzm") {
+        const badge = document.createElement("span");
+        badge.className = "work-badge";
+        badge.textContent = "PRYZM";
+        card.appendChild(badge);
+      }
       card.append(img, body);
       grid.appendChild(card);
     });
@@ -1207,15 +1334,115 @@
 
   async function openSavedWork(work) {
     if (!work || !work.settings) return;
-    state = Engine.deepMerge(Engine.createDefaultState(), work.settings);
+    state = Engine.deepMerge(Engine.createDefaultState(), JSON.parse(JSON.stringify(work.settings)));
+    activePresetId = work.origin === "pryzm" ? work.id : null;
     if (work.mediaBlob) {
       await loadMediaFile(work.mediaBlob);
+    } else if (work.mediaSamplePath) {
+      await loadMediaFromUrl(work.mediaSamplePath, work.mediaName || work.mediaSamplePath.split("/").pop());
+    } else if (mediaEl && !(state.media && state.media.enabled)) {
+      clearMedia(true);
     }
     pushHistory();
     syncAllUI();
     renderNow();
     openView("studio");
     showToast(`Opened "${work.title}"`);
+  }
+
+// ---- Pryzm saved looks (pryzm.design > My work) ----
+  const PRYZM = window.PRYZM_SAVES_256PX || null;
+  const PRYZM_LOOKS = PRYZM && Array.isArray(PRYZM.looks) ? PRYZM.looks : [];
+  const PRYZM_SEED_KEY = "simon256px_pryzm_seed_version";
+  const pryzmImages = new Map();
+
+  function findPryzmLook(id) {
+    return PRYZM_LOOKS.find((l) => l.id === id) || null;
+  }
+
+  function pryzmStateFor(look) {
+    return Engine.deepMerge(Engine.createDefaultState(), JSON.parse(JSON.stringify(look.state)));
+  }
+
+  function loadPryzmImage(url) {
+    if (!pryzmImages.has(url)) {
+      pryzmImages.set(url, new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      }));
+    }
+    return pryzmImages.get(url);
+  }
+
+  async function renderPryzmThumb(look, width = 480, height = 360, asDataUrl = true) {
+    const c = document.createElement("canvas");
+    c.width = width;
+    c.height = height;
+    const thumbEngine = new Engine(c);
+    const media = look.sourceImage ? await loadPryzmImage(look.sourceImage) : null;
+    thumbEngine.render(pryzmStateFor(look), media, 1.4, { width, height });
+    return asDataUrl ? c.toDataURL("image/jpeg", 0.82) : c;
+  }
+
+  async function applyPryzmLook(lookId) {
+    const look = findPryzmLook(lookId);
+    if (!look) return;
+    const keepAnimate = state.animate;
+    const keepSpeed = state.speed;
+    state = pryzmStateFor(look);
+    state.animate = keepAnimate;
+    state.speed = keepSpeed;
+    activePresetId = look.id;
+    if (look.sourceImage) {
+      await loadMediaFromUrl(look.sourceImage, look.sourceImage.split("/").pop());
+    } else if (mediaEl) {
+      clearMedia(true);
+    }
+    state.media.enabled = !!(look.sourceImage && mediaEl);
+    selectedModule = ["glass", "halftone", "dither", "pixelate", "plaid", "blobs", "waves", "optics", "gradient"].find((k) => state[k] && state[k].enabled) || "gradient";
+    pushHistory();
+    syncAllUI();
+    renderNow();
+    if (currentView !== "studio") openView("studio");
+    showToast(`Pryzm — "${look.title}"`);
+  }
+
+  async function seedPryzmWorks({ force = false } = {}) {
+    if (!Store || !PRYZM_LOOKS.length) return 0;
+    let seeded = null;
+    try { seeded = localStorage.getItem(PRYZM_SEED_KEY); } catch (_) {}
+    if (!force && seeded === PRYZM.seedVersion) return 0;
+    let count = 0;
+    for (let i = 0; i < PRYZM_LOOKS.length; i++) {
+      const look = PRYZM_LOOKS[i];
+      try {
+        if (!force && (await Store.getWork(look.id))) continue;
+        const [y, m, d] = look.savedDate.split("-").map(Number);
+        const ts = Date.UTC(y, m - 1, d, 12, 0, 0) - i * 60000;
+        await Store.saveWork({
+          id: look.id,
+          title: look.title,
+          origin: "pryzm",
+          mediaType: look.sourceImage ? "image" : "procedural",
+          mediaName: look.sourceImage ? look.sourceImage.split("/").pop() : "",
+          mediaBlob: null,
+          mediaSamplePath: look.sourceImage || null,
+          thumbnailDataUrl: await renderPryzmThumb(look),
+          settings: pryzmStateFor(look),
+          createdAt: ts,
+          updatedAt: ts,
+        }, { keepTimestamps: true });
+        count++;
+      } catch (err) {
+        console.warn("Pryzm seed failed for", look.id, err);
+      }
+    }
+    try { localStorage.setItem(PRYZM_SEED_KEY, PRYZM.seedVersion); } catch (_) {}
+    await updateWorksCount();
+    if (currentView === "my-work") await refreshWorksGrid();
+    return count;
   }
 
   // ---- Export Drawer ----
@@ -1328,6 +1555,21 @@
       btn.addEventListener("click", () => openView(btn.dataset.view));
     });
     $("#brandHomeBtn").addEventListener("click", () => openView("studio"));
+    $$("[data-index-filter]").forEach((b) => {
+      b.addEventListener("click", () => setIndexFilter(b.dataset.indexFilter));
+    });
+    const btnReimport = $("#btnReimportPryzm");
+    if (btnReimport) {
+      btnReimport.addEventListener("click", async () => {
+        if (!PRYZM_LOOKS.length) return;
+        if (!confirm("Réimporter les " + PRYZM_LOOKS.length + " looks Pryzm dans Mes créations ? (les versions existantes seront restaurées)")) return;
+        btnReimport.disabled = true;
+        const n = await seedPryzmWorks({ force: true });
+        btnReimport.disabled = false;
+        showToast(`${n} looks Pryzm réimportés`);
+      });
+      if (!PRYZM_LOOKS.length) btnReimport.hidden = true;
+    }
 
     // Animate & speed
     $("#btnAnimate").addEventListener("click", () => {
@@ -1508,6 +1750,7 @@
     updateWorksCount();
     renderNow(1.2);
     requestAnimationFrame(tick);
+    const pryzmSeedPromise = seedPryzmWorks().catch((err) => { console.warn("Pryzm seed error", err); return 0; });
 
     // Expose clean API for automation & power users
     window.__studio256px = {
@@ -1520,6 +1763,16 @@
         renderNow(1.4);
       },
       applyPreset,
+      applyPryzmLook,
+      pryzmLooks: PRYZM_LOOKS,
+      pryzmSeedPromise,
+      seedPryzmWorks,
+      renderStill: ({ width = 720, height = 540, t = 1.4, type = "image/png" } = {}) => {
+        engine.render(state, getActiveMediaDrawable(), t, { width, height });
+        const url = canvas.toDataURL(type);
+        renderNow();
+        return url;
+      },
       renderNow,
       openView,
       openExport,

@@ -82,6 +82,16 @@ uniform float uAngle, uWarp, uFlow, uScale, uContrast, uGradOpacity;
 uniform int uGradBlend; // 0=normal, 1=screen, 2=overlay, 3=multiply
 uniform float uTime;
 
+// Multi-stop gradient (up to 6 stops) + centre + detail (Pryzm-style looks)
+uniform int uUseStops;
+uniform int uStopCount;
+uniform vec3 uStops[6];
+uniform vec2 uCenter;
+uniform float uDetail;
+uniform float uReach;
+uniform float uStretch;
+uniform float uBias;
+
 // 2D Simplex Noise
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -122,7 +132,55 @@ float fbm(vec2 p) {
   return v;
 }
 
+float fbmD(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+  int oct = int(clamp(uDetail, 0.0, 6.0)) + 1;
+  for (int i = 0; i < 7; i++) {
+    if (i >= oct) break;
+    v += a * snoise(p);
+    p = rot * p * 2.02 + vec2(1.7, 9.2);
+    a *= 0.58;
+  }
+  return v;
+}
+
+vec3 rampStops(float t) {
+  t = clamp(t, 0.0, 1.0);
+  float x = t * float(uStopCount - 1);
+  int i = int(min(floor(x), float(uStopCount - 2)));
+  float f = x - float(i);
+  f = mix(f, f * f * (3.0 - 2.0 * f), 0.55);
+  return mix(uStops[i], uStops[i + 1], f);
+}
+
+vec3 evalStops(vec2 uv) {
+  float aspect = uRes.x / max(1.0, uRes.y);
+  vec2 p = (uv - uCenter) * vec2(aspect, 1.0);
+  float flow = uTime * uFlow;
+  float fr = 1.5 * max(0.3, uScale);
+  vec2 np = p * vec2(1.0, 1.0 / max(0.2, uStretch));
+  vec2 w = vec2(
+    fbmD(np * fr + vec2(0.0, flow * 0.15)),
+    fbmD(np * fr + vec2(5.2, 1.3 - flow * 0.12))
+  );
+  float t = 0.5;
+  if (uGradMode == 1) { // linear (CSS-style angle)
+    vec2 dir = vec2(sin(uAngle), cos(uAngle));
+    t = dot(p + uWarp * 0.30 * w, dir) + 0.5;
+  } else if (uGradMode == 2) { // radial
+    vec2 q = p + uWarp * 0.30 * w;
+    t = length(q) * uReach;
+  } else { // warped field
+    t = 0.5 + 0.95 * fbmD(np * fr + uWarp * 0.9 * w);
+  }
+  t = (t - 0.5) * uContrast + 0.5 + uBias;
+  return clamp(rampStops(t), 0.0, 1.0);
+}
+
 vec3 evalGradient(vec2 uv) {
+  if (uUseStops == 1) return evalStops(uv);
   float aspect = uRes.x / max(1.0, uRes.y);
   vec2 p = (uv - 0.5) * 2.0 / max(0.25, uScale);
   p.x *= aspect * 0.78;
@@ -190,8 +248,12 @@ void main() {
     }
     if (uHasGrad == 1) {
       vec3 gCol = evalGradient(vUv);
-      int bMode = (uGradBlend == 0) ? 1 : uGradBlend;
-      base = blendColor(base, gCol, uGradOpacity * 0.65, bMode);
+      if (uUseStops == 1) {
+        base = blendColor(base, gCol, uGradOpacity, uGradBlend);
+      } else {
+        int bMode = (uGradBlend == 0) ? 1 : uGradBlend;
+        base = blendColor(base, gCol, uGradOpacity * 0.65, bMode);
+      }
     }
   } else if (uHasGrad == 1) {
     vec3 gCol = evalGradient(vUv);
@@ -474,7 +536,15 @@ void main() {
 uniform sampler2D uTex;
 uniform vec2 uRes;
 uniform int uMode; // 0=fluted, 1=mosaic, 2=ripple, 3=frosted
-uniform float uRibs, uRefraction, uHighlight, uShadow, uBlur, uTime;
+uniform float uRibs, uRefraction, uHighlight, uShadow, uBlur, uTime, uBump;
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash12(i), hash12(i + vec2(1.0, 0.0)), f.x),
+             mix(hash12(i + vec2(0.0, 1.0)), hash12(i + vec2(1.0, 1.0)), f.x), f.y);
+}
 
 void main() {
   vec3 col = vec3(0.0);
@@ -499,6 +569,20 @@ void main() {
     float shd  = pow(clamp(abs(f - 0.55), 0.0, 1.0), 2.5) * uShadow * 0.65;
     float groove = smoothstep(0.84, 1.0, abs(f)) * uShadow * 0.55;
     col = col * (1.0 - shd - groove) + vec3(spec + rim);
+  } else if (uMode == 4) { // Reeded glass: continuous sine-lens per strip (Pryzm-style)
+    float f = fract(vUv.x * uRibs) * 2.0 - 1.0; // -1..1 across the strip
+    float stripW = 1.0 / uRibs;
+    float disp = (0.85 * sin(f * 3.14159265) + 0.55 * (0.5 + 0.5 * cos(f * 3.14159265))) * stripW * uRefraction;
+    float ca = disp * 0.06;
+    col = vec3(
+      texture(uTex, clamp(vec2(vUv.x + disp - ca, vUv.y), 0.001, 0.999)).r,
+      texture(uTex, clamp(vec2(vUv.x + disp,      vUv.y), 0.001, 0.999)).g,
+      texture(uTex, clamp(vec2(vUv.x + disp + ca, vUv.y), 0.001, 0.999)).b
+    );
+    float cyl = smoothstep(-1.0, 1.0, f);                      // cylindrical shading: bright left, dark right
+    float spec = pow(clamp(1.0 - abs(f + 0.35) * 1.5, 0.0, 1.0), 3.0) * uHighlight * 2.2;
+    float seam = smoothstep(0.88, 1.0, abs(f)) * uShadow * 0.55;
+    col = col * (1.0 - uShadow * 0.30 * cyl - seam) + vec3(spec);
   } else if (uMode == 1) { // Mosaic refractive glass tiles
     float aspect = uRes.x / max(1.0, uRes.y);
     vec2 tiles = vec2(uRibs, max(4.0, floor(uRibs / aspect)));
@@ -536,13 +620,18 @@ void main() {
     vec3 acc = vec3(0.0);
     float radius = max(1.0, uBlur) * 1.5;
     float ang0 = hash12(gl_FragCoord.xy) * 6.2831853;
+    vec2 bumpOff = vec2(0.0);
+    if (uBump > 0.001) {
+      vec2 bq = gl_FragCoord.xy / max(3.0, uBlur * 2.2);
+      bumpOff = (vec2(vnoise(bq), vnoise(bq + 31.7)) - 0.5) * uBump * radius * 4.0 / uRes;
+    }
     const float GOLDEN = 2.39996323;
     for (int i = 0; i < 24; i++) {
       float fi = float(i) + 0.5;
       float r = sqrt(fi / 24.0) * radius;
       float a = fi * GOLDEN + ang0;
       vec2 off = vec2(cos(a), sin(a)) * r / uRes;
-      acc += texture(uTex, clamp(vUv + off, 0.001, 0.999)).rgb;
+      acc += texture(uTex, clamp(vUv + bumpOff + off, 0.001, 0.999)).rgb;
     }
     col = acc / 24.0;
     float frostSpec = (hash12(gl_FragCoord.xy * 0.75) - 0.5) * uHighlight * 0.09;
@@ -1583,6 +1672,179 @@ void main() {
 }
 `;
 
+
+  // =========================================================================
+  // 9b. PLAID LINES SHADER (Pryzm-style vertical / horizontal pin-stripes)
+  // =========================================================================
+  const FS_PLAID_LINES = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uColSize, uRowSize, uColStrength, uRowStrength, uBand, uAngle, uPaper;
+uniform int uBlend;
+uniform int uColorMode; // 0=source, 1=custom colour
+uniform vec3 uColor;
+
+float lineMask(float coord, float size, float band) {
+  if (size < 1.0) return 0.0;
+  float f = fract(coord / size);
+  float d = min(f, 1.0 - f) * size;       // distance to the nearest line in px
+  float px = max(0.9, size * band * 0.14);
+  return 1.0 - smoothstep(px * 0.5, px * 0.5 + 0.9, d);
+}
+
+void main() {
+  vec3 base = texture(uTex, vUv).rgb;
+  vec2 pix = vUv * uRes;
+  float c = cos(uAngle), s = sin(uAngle);
+  vec2 rp = mat2(c, -s, s, c) * (pix - 0.5 * uRes) + 0.5 * uRes;
+  float mc = lineMask(rp.x, uColSize, uBand) * uColStrength;
+  float mr = lineMask(rp.y, uRowSize, uBand) * uRowStrength;
+  float m = clamp(max(mc, mr), 0.0, 1.0);
+  vec3 ink = (uColorMode == 1) ? uColor : clamp(base * 1.45 + 0.06, 0.0, 1.0);
+  vec3 outCol = blendColor(base, ink, m, uBlend);
+  fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+}
+`;
+
+  // =========================================================================
+  // 12b. DITHER LEVELS SHADER (ordered Bayer 4x4 / 8x8 / blue-noise, N levels)
+  // =========================================================================
+  const FS_DITHER_LEVELS = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform float uScale, uStrength, uLevels;
+uniform int uQuant;  // 0=rgb, 1=luma
+uniform int uMatrix; // 0=bayer4, 1=bayer8, 2=blue noise
+
+float bayer4(ivec2 p) {
+  int x = p.x & 3;
+  int y = p.y & 3;
+  int xc = x ^ y;
+  int v = 0;
+  v |= ((xc & 2) >> 1) << 1;
+  v |= ((y  & 2) >> 1) << 0;
+  v |= ((xc & 1) >> 0) << 3;
+  v |= ((y  & 1) >> 0) << 2;
+  return (float(v) + 0.5) / 16.0 - 0.5;
+}
+
+float bayer8(ivec2 p) {
+  int x = p.x & 7;
+  int y = p.y & 7;
+  int xc = x ^ y;
+  int v = 0;
+  v |= ((xc & 4) >> 2) << 1;
+  v |= ((y  & 4) >> 2) << 0;
+  v |= ((xc & 2) >> 1) << 3;
+  v |= ((y  & 2) >> 1) << 2;
+  v |= ((xc & 1) >> 0) << 5;
+  v |= ((y  & 1) >> 0) << 4;
+  return (float(v) + 0.5) / 64.0 - 0.5;
+}
+
+float blueish(vec2 p) {
+  float a = fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+  float b = hash12(p);
+  return mix(a, b, 0.35) - 0.5;
+}
+
+void main() {
+  float sc = max(1.0, uScale);
+  vec2 cell = floor(gl_FragCoord.xy / sc);
+  vec2 sampleUv = ((cell + 0.5) * sc) / uRes;
+  vec3 c = texture(uTex, clamp(sampleUv, 0.001, 0.999)).rgb;
+
+  float th = (uMatrix == 0) ? bayer4(ivec2(cell)) : ((uMatrix == 1) ? bayer8(ivec2(cell)) : blueish(cell));
+  float steps = max(2.0, uLevels) - 1.0;
+  vec3 q;
+  if (uQuant == 1) {
+    float y = luma(c);
+    float yq = floor(clamp(y + th * uStrength / steps, 0.0, 1.0) * steps + 0.5) / steps;
+    q = c * (yq / max(0.05, y));
+    q += vec3(max(0.0, yq - luma(q)));
+  } else {
+    q = floor(clamp(c + th * uStrength / steps, 0.0, 1.0) * steps + 0.5) / steps;
+  }
+  fragColor = vec4(clamp(q, 0.0, 1.0), 1.0);
+}
+`;
+
+  // =========================================================================
+  // 11b. HALFTONE FX SHADER (Dots / Rings / Uniform grid + paper + emboss)
+  // =========================================================================
+  const FS_HALFTONE_FX = GLSL_COMMON + `
+uniform sampler2D uTex;
+uniform vec2 uRes;
+uniform int uStyle; // 0=dots, 1=rings, 2=grid
+uniform float uCell, uDotScale, uPaper, uEmboss, uStagger, uMix;
+uniform int uOver; // 1 = dark dots grow with darkness, drawn over the source
+uniform vec3 uPaperColor;
+uniform int uMono;
+uniform vec3 uInk;
+
+void main() {
+  vec2 pix = vUv * uRes;
+  float cs = max(2.0, uCell);
+  vec2 g = pix / cs;
+  float row = floor(g.y);
+  if (uStagger > 0.5) g.x += 0.5 * mod(row, 2.0);
+  vec2 idx = floor(g);
+  vec2 local = fract(g) - 0.5;
+  vec2 centerPix = (idx + 0.5) * cs;
+  if (uStagger > 0.5) centerPix.x -= 0.5 * mod(row, 2.0) * cs;
+  vec3 col = texture(uTex, clamp(centerPix / uRes, 0.001, 0.999)).rgb;
+  float l = luma(col);
+  vec3 paper = uPaperColor * uPaper;
+  vec3 inkCol = (uMono == 1) ? uInk : col;
+  float aa = max(0.04, 1.2 / cs);
+  float m = 0.0;
+  vec3 shade = vec3(1.0);
+
+  if (uStyle == 0) { // dots
+    float r = uDotScale * sqrt(clamp(l, 0.0, 1.0)) * 0.62;
+    m = 1.0 - smoothstep(r - aa, r + aa, length(local));
+  } else if (uStyle == 1) { // concentric rings
+    float d = length(local) * 2.0;
+    float rr = clamp(l, 0.0, 1.0) * 0.95 * uDotScale;
+    float thick = 0.12 + 0.34 * clamp(l, 0.0, 1.0);
+    float ring = 1.0 - smoothstep(thick * 0.5 - aa * 2.0, thick * 0.5 + aa * 2.0, abs(d - rr));
+    float inner = 1.0 - smoothstep(0.06 - aa, 0.06 + aa * 2.0, d);
+    m = max(ring, inner * step(0.35, l));
+  } else { // uniform grid of rounded cells
+    float e = max(abs(local.x), abs(local.y)) * 2.0;
+    float rad = length(local) * 2.0;
+    float shape = mix(e, rad, 0.45);
+    m = 1.0 - smoothstep(uDotScale * 0.92 - aa * 2.0, uDotScale * 0.92 + aa * 2.0, shape);
+    if (uEmboss > 0.001) {
+      float bev = dot(local, vec2(-0.7, 0.7));
+      shade = vec3(1.0 + uEmboss * 0.9 * bev + uEmboss * 0.12);
+      shade *= 1.0 - uEmboss * 0.35 * smoothstep(0.55, 0.95, shape);
+    }
+  }
+  vec3 outCol = mix(paper, inkCol * shade, m);
+  if (uOver == 1) {
+    float dk = 1.0 - clamp(l, 0.0, 1.0);
+    float mo = 0.0;
+    if (uStyle == 1) {
+      float d = length(local) * 2.0;
+      float rr = dk * 0.95 * uDotScale;
+      float thick = 0.14 + 0.36 * dk;
+      float ring = 1.0 - smoothstep(thick * 0.5 - aa * 2.0, thick * 0.5 + aa * 2.0, abs(d - rr));
+      float inner = 1.0 - smoothstep(0.1 - aa, 0.1 + aa * 2.0, d);
+      mo = max(ring, inner * step(0.55, dk));
+    } else {
+      float r = uDotScale * sqrt(dk) * 0.62;
+      mo = 1.0 - smoothstep(r - aa, r + aa, length(local));
+    }
+    vec3 src = texture(uTex, vUv).rgb;
+    vec3 bg = mix(src, uPaperColor, uPaper);
+    outCol = mix(bg, col * 0.42, mo);
+  }
+  if (uMix < 0.999) outCol = mix(texture(uTex, vUv).rgb, outCol, uMix);
+  fragColor = vec4(clamp(outCol, 0.0, 1.0), 1.0);
+}
+`;
+
   const SHADER_SOURCES = {
     source: FS_SOURCE,
     blobs: FS_BLOBS,
@@ -1593,6 +1855,9 @@ void main() {
     glass: FS_GLASS,
     pixelate: FS_PIXELATE,
     plaid: FS_PLAID,
+    plaidLines: FS_PLAID_LINES,
+    ditherLevels: FS_DITHER_LEVELS,
+    halftoneFx: FS_HALFTONE_FX,
     edge: FS_EDGE,
     halftone: FS_HALFTONE,
     dither: FS_DITHER,
@@ -1892,8 +2157,24 @@ void main() {
         this._u1f(p, "uMediaOpacity", m.opacity ?? 1.0);
 
         const gradOn = !!(g.enabled);
-        const modeMap = { aurora: 0, linear: 1, radial: 2, conic: 3 };
+        const modeMap = { aurora: 0, linear: 1, radial: 2, conic: 3, warped: 4 };
         const blendMap = { normal: 0, screen: 1, overlay: 2, multiply: 3 };
+        const stopsArr = Array.isArray(g.stops) && g.stops.length >= 2 ? g.stops.slice(0, 6) : null;
+        this._u1i(p, "uUseStops", stopsArr ? 1 : 0);
+        if (stopsArr) {
+          const flat = new Float32Array(18);
+          for (let i = 0; i < 6; i++) {
+            const v = hexToVec3(stopsArr[Math.min(i, stopsArr.length - 1)]);
+            flat[i * 3] = v[0]; flat[i * 3 + 1] = v[1]; flat[i * 3 + 2] = v[2];
+          }
+          this._u1i(p, "uStopCount", stopsArr.length);
+          this._u3fv(p, "uStops[0]", flat);
+        }
+        this._u2f(p, "uCenter", g.centerX ?? 0.5, g.centerY ?? 0.5);
+        this._u1f(p, "uReach", g.reach ?? 1.3);
+        this._u1f(p, "uStretch", g.stretch ?? 1);
+        this._u1f(p, "uBias", g.bias ?? 0);
+        this._u1f(p, "uDetail", g.detail ?? 3);
         this._u1i(p, "uHasGrad", gradOn ? 1 : 0);
         this._u1i(p, "uGradMode", modeMap[g.mode] ?? 0);
         this._u3f(p, "uC1", hexToVec3(g.color1 || "#090910"));
@@ -2023,6 +2304,26 @@ void main() {
           case "optics": {
             if (!state.optics || !state.optics.enabled) return;
             const o = state.optics;
+            if ((o.softness || 0) > 0.001) {
+              const rad = (0.6 + o.softness * 5.5) * (w / 720);
+              const reps = o.softness > 0.55 ? 2 : 1;
+              for (let k = 0; k < reps; k++) {
+                const b1 = this._use("blur");
+                this._bindTex(0, readFbo.tex);
+                this._u1i(b1, "uTex", 0);
+                this._u2f(b1, "uDir", 1.0 / w, 0.0);
+                this._u1f(b1, "uRadius", rad);
+                this._drawTo(writeFbo);
+                swap();
+                const b2 = this._use("blur");
+                this._bindTex(0, readFbo.tex);
+                this._u1i(b2, "uTex", 0);
+                this._u2f(b2, "uDir", 0.0, 1.0 / h);
+                this._u1f(b2, "uRadius", rad);
+                this._drawTo(writeFbo);
+                swap();
+              }
+            }
             const p = this._use("optics");
             this._bindTex(0, readFbo.tex);
             this._u1i(p, "uTex", 0);
@@ -2054,7 +2355,7 @@ void main() {
           case "glass": {
             if (!state.glass || !state.glass.enabled) return;
             const gls = state.glass;
-            const modeMap = { fluted: 0, mosaic: 1, ripple: 2, frosted: 3 };
+            const modeMap = { fluted: 0, mosaic: 1, ripple: 2, frosted: 3, reeded: 4 };
             const p = this._use("glass");
             this._bindTex(0, readFbo.tex);
             this._u1i(p, "uTex", 0);
@@ -2065,6 +2366,7 @@ void main() {
             this._u1f(p, "uHighlight", gls.highlight ?? 0.45);
             this._u1f(p, "uShadow", gls.shadow ?? 0.35);
             this._u1f(p, "uBlur", gls.blur ?? 3);
+            this._u1f(p, "uBump", gls.bump ?? 0);
             this._u1f(p, "uTime", t);
             this._drawTo(writeFbo);
             swap();
@@ -2079,7 +2381,7 @@ void main() {
             this._u1i(p, "uTex", 0);
             this._u2f(p, "uRes", w, h);
             this._u1i(p, "uMode", modeMap[px.mode] ?? 0);
-            this._u1f(p, "uSize", px.size ?? 12);
+            this._u1f(p, "uSize", px.rows > 0 ? h / px.rows : (px.size ?? 12));
             this._drawTo(writeFbo);
             swap();
             return;
@@ -2087,6 +2389,27 @@ void main() {
           case "plaid": {
             if (!state.plaid || !state.plaid.enabled) return;
             const pl = state.plaid;
+            if (pl.mode === "lines") {
+              const pb = { normal: 0, screen: 1, overlay: 2, multiply: 3, difference: 4, lighten: 5 };
+              const pp = this._use("plaidLines");
+              this._bindTex(0, readFbo.tex);
+              this._u1i(pp, "uTex", 0);
+              this._u2f(pp, "uRes", w, h);
+              const sc = w / 720;
+              this._u1f(pp, "uColSize", (pl.columnSize ?? 0) * sc);
+              this._u1f(pp, "uRowSize", (pl.rowSize ?? 0) * sc);
+              this._u1f(pp, "uColStrength", pl.columnStrength ?? 1);
+              this._u1f(pp, "uRowStrength", pl.rowStrength ?? 0);
+              this._u1f(pp, "uBand", pl.bandWidth ?? 0.1);
+              this._u1f(pp, "uAngle", ((pl.angle ?? 0) * Math.PI) / 180);
+              this._u1f(pp, "uPaper", pl.paper ?? 0);
+              this._u1i(pp, "uBlend", pb[pl.blend] ?? 1);
+              this._u1i(pp, "uColorMode", pl.colorMode === "custom" ? 1 : 0);
+              this._u3f(pp, "uColor", hexToVec3(pl.color || "#FFFFFF"));
+              this._drawTo(writeFbo);
+              swap();
+              return;
+            }
             const p = this._use("plaid");
             this._bindTex(0, readFbo.tex);
             this._u1i(p, "uTex", 0);
@@ -2127,6 +2450,26 @@ void main() {
           case "halftone": {
             if (!state.halftone || !state.halftone.enabled) return;
             const ht = state.halftone;
+            if (ht.style && ht.style !== "classic") {
+              const hp = this._use("halftoneFx");
+              this._bindTex(0, readFbo.tex);
+              this._u1i(hp, "uTex", 0);
+              this._u2f(hp, "uRes", w, h);
+              this._u1i(hp, "uStyle", ht.style === "rings" ? 1 : ht.style === "grid" ? 2 : 0);
+              this._u1f(hp, "uCell", (ht.cellSize ?? 8) * (w / 720));
+              this._u1f(hp, "uDotScale", ht.dotScale ?? 1);
+              this._u1f(hp, "uPaper", ht.paper ?? 0);
+              this._u1f(hp, "uEmboss", ht.emboss ?? 0);
+              this._u1f(hp, "uStagger", ht.staggerRows ? 1 : 0);
+              this._u1f(hp, "uMix", ht.mix ?? 1);
+              this._u1i(hp, "uOver", ht.over ? 1 : 0);
+              this._u3f(hp, "uPaperColor", hexToVec3(ht.paperColor || "#FFFFFF"));
+              this._u1i(hp, "uMono", ht.mode === "mono" ? 1 : 0);
+              this._u3f(hp, "uInk", hexToVec3(ht.inkColor || "#FFFFFF"));
+              this._drawTo(writeFbo);
+              swap();
+              return;
+            }
             const modeMap = { mono: 0, color: 1, cmyk: 2 };
             const p = this._use("halftone");
             this._bindTex(0, readFbo.tex);
@@ -2146,6 +2489,20 @@ void main() {
           case "dither": {
             if (!state.dither || !state.dither.enabled) return;
             const dt = state.dither;
+            if (dt.algorithm === "levels") {
+              const dp = this._use("ditherLevels");
+              this._bindTex(0, readFbo.tex);
+              this._u1i(dp, "uTex", 0);
+              this._u2f(dp, "uRes", w, h);
+              this._u1f(dp, "uScale", (dt.scale ?? 2) * (w / 720));
+              this._u1f(dp, "uStrength", dt.strength ?? 1);
+              this._u1f(dp, "uLevels", dt.levels ?? 4);
+              this._u1i(dp, "uQuant", dt.quantize === "luma" ? 1 : 0);
+              this._u1i(dp, "uMatrix", dt.matrix === "bayer4" ? 0 : dt.matrix === "bayer8" ? 1 : 2);
+              this._drawTo(writeFbo);
+              swap();
+              return;
+            }
             if (dt.algorithm === "bayer4" || dt.algorithm === "bayer8") {
               const pal = (helpers && helpers.palettes && helpers.palettes[dt.palette]) || [[8, 8, 12], [244, 244, 240]];
               const packed = this._packPalette(pal);

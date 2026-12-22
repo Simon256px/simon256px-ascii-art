@@ -1640,3 +1640,45 @@ input[type="range"]::-webkit-slider-thumb:hover {
   height: 6px;
   border-radius: 3px;
 }
+
+
+/* ---- Pryzm saved looks (INDEX section, rail chips, My Work badge) ---- */
+.index-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0 14px;
+}
+.index-filters .mini-pill span { opacity: 0.6; margin-left: 4px; }
+.index-section-pryzm { margin-top: 34px; }
+.index-section-pryzm[hidden], .index-collage-grid[hidden] { display: none; }
+.index-section-head { margin-bottom: 14px; }
+.index-section-head .eyebrow { margin: 0 0 4px; }
+.index-section-lead { margin: 0; max-width: 62ch; font-size: 12.5px; line-height: 1.5; color: var(--muted-2); }
+.quick-looks-list { max-height: 168px; }
+.rail-subhead {
+  flex: 0 0 100%;
+  margin: 6px 0 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--muted-2);
+}
+.look-chip-pryzm { border-style: dashed; }
+.work-card { position: relative; }
+.work-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(9, 9, 13, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+.works-toolbar { flex-wrap: wrap; justify-content: flex-end; }

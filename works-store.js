@@ -62,7 +62,7 @@
     return withStore("readonly", (store) => store.get(id));
   }
 
-  async function saveWork(work) {
+  async function saveWork(work, opts = {}) {
     const now = Date.now();
     const record = {
       id: work.id || makeId(),
@@ -73,8 +73,9 @@
       mediaSamplePath: work.mediaSamplePath || null,
       thumbnailDataUrl: work.thumbnailDataUrl || "",
       settings: work.settings ? JSON.parse(JSON.stringify(work.settings)) : {},
+      origin: work.origin || null,
       createdAt: work.createdAt || now,
-      updatedAt: now,
+      updatedAt: opts.keepTimestamps && work.updatedAt ? work.updatedAt : now,
     };
     await withStore("readwrite", (store) => store.put(record));
     return record;

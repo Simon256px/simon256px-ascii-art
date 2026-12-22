@@ -203,6 +203,14 @@
         contrast: 1.15,
         blend: "normal",
         opacity: 1.0,
+        // Pryzm-compatible extras (stops = up to 6 colours; null keeps the 4-colour ramp)
+        stops: null,
+        centerX: 0.5,
+        centerY: 0.5,
+        detail: 3,
+        reach: 1.3,
+        stretch: 1,
+        bias: 0,
       },
       pattern: {
         enabled: false,
@@ -245,6 +253,7 @@
         chromatic: 10,
         barrel: 0.15,
         prism: 0.35,
+        softness: 0,
       },
       waves: {
         enabled: false,
@@ -261,17 +270,22 @@
         highlight: 0.45,
         shadow: 0.35,
         blur: 3,
+        bump: 0,
       },
       pixelate: {
         enabled: false,
         mode: "square",
         size: 12,
+        rows: 0,
       },
       plaid: {
         enabled: false,
         scale: 24,
         strength: 0.7,
         mix: 0.72,
+        mode: "weave",
+        columnSize: 21,
+        columnStrength: 1,
       },
       pixelSort: {
         enabled: false,
@@ -300,6 +314,12 @@
         contrast: 1.25,
         bgColor: "#08080C",
         inkColor: "#FFFFFF",
+        style: "classic",
+        dotScale: 1,
+        paper: 0,
+        emboss: 0,
+        mix: 1,
+        over: false,
       },
       dither: {
         enabled: false,
@@ -307,6 +327,9 @@
         palette: "luminescent",
         scale: 2,
         strength: 1.0,
+        levels: 4,
+        matrix: "bayer8",
+        quantize: "luma",
       },
       ascii: {
         enabled: false,
@@ -675,6 +698,10 @@
       }
       if (state.blobs && state.blobs.enabled && (!state.gradient || !state.gradient.enabled)) {
         return ["#090910", state.blobs.color1, state.blobs.color2, state.blobs.color3, "#FFFFFF"];
+      }
+      if (state.gradient && state.gradient.enabled && Array.isArray(state.gradient.stops) && state.gradient.stops.length >= 2) {
+        const st = state.gradient.stops;
+        return [0, 1, 2, 3, 4].map((i) => st[Math.min(st.length - 1, Math.round((i / 4) * (st.length - 1)))]);
       }
       if (state.gradient && state.gradient.enabled) {
         const g = state.gradient;
