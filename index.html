@@ -4,937 +4,1103 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Simon256px ASCII Art — Studio</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2016'%3E%3Crect%20width%3D'16'%20height%3D'16'%20fill%3D'%230A0A0C'%2F%3E%3Ccircle%20cx%3D'8'%20cy%3D'8'%20r%3D'4'%20fill%3D'%23D84122'%2F%3E%3C%2Fsvg%3E" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="grain-overlay" aria-hidden="true"></div>
+  <div class="app-shell">
+    <!-- 1. Far-left Navigation Rail -->
+    <aside class="nav-rail" id="navRail" aria-label="Navigation">
+      <div class="nav-top">
+        <a href="./" class="brand-lockup" title="Simon256px ASCII Art">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Simon256px</span>
+          <span class="brand-tag">ASCII</span>
+        </a>
 
-  <header class="topbar">
-    <div class="brand" id="brandHome" title="Simon256px ASCII Art">
-      <div class="brand-mark"><span class="pulse-dot"></span></div>
-      <div>
-        <div class="brand-title">SIMON256PX — ASCII ART</div>
-        <div class="brand-sub">STUDIO · LEO + PRYZM + GRAINRAD</div>
-      </div>
-    </div>
-
-    <nav class="main-nav" aria-label="Navigation principale">
-      <button id="navStudio" class="nav-link active" type="button">STUDIO</button>
-      <button id="navGallery" class="nav-link" type="button">
-        MES CRÉATIONS <span id="navWorksCount" class="nav-count">( 00 )</span>
-      </button>
-      <a class="nav-link nav-kofi" href="https://ko-fi.com/simon256px" target="_blank" rel="noopener noreferrer" title="Soutenir Simon256px sur Ko-fi">KO-FI ↗</a>
-    </nav>
-
-    <div class="topbar-actions">
-      <span id="activeWorkBadge" class="active-work-badge" title="Création active">Brouillon</span>
-      <button id="btnSaveWork" class="btn btn-primary" type="button" title="Sauvegarder dans Mes créations (Ctrl+S)">Sauvegarder</button>
-      <button id="btnSaveAsNew" class="btn btn-ghost" type="button" hidden title="Sauvegarder comme une nouvelle création">Copie</button>
-      <button id="btnLoadSampleImg" class="btn btn-ghost" type="button" title="Charger l'image de test">Img test</button>
-      <button id="btnLoadSample" class="btn btn-ghost" type="button" title="Charger la vidéo de test">Vidéo</button>
-      <button id="btnGradientMode" class="btn btn-ghost" type="button" title="Créer sans média en mode Dégradé">Dégradé</button>
-      <label class="btn btn-ink" for="fileInput" title="Importer une image, un GIF ou une vidéo">Importer</label>
-      <input id="fileInput" type="file" accept="image/*,video/*,.gif,.png,.jpg,.jpeg,.webp,.bmp,.avif,.svg,.mp4,.webm,.mov" hidden />
-    </div>
-  </header>
-
-  <!-- ==================== STUDIO VIEW ==================== -->
-  <main id="studioView" class="workspace">
-    <section class="stage-col">
-      <div class="stage-toolbar">
-        <div class="toolbar-group">
-          <span class="toolbar-label">( 01 ) Ratio</span>
-          <div id="ratioPills" class="pill-group">
-            <button class="pill active" data-ratio="source" type="button">Source</button>
-            <button class="pill" data-ratio="16:9" type="button">16:9</button>
-            <button class="pill" data-ratio="1:1" type="button">1:1</button>
-            <button class="pill" data-ratio="4:5" type="button">4:5</button>
-            <button class="pill" data-ratio="9:16" type="button">9:16</button>
-            <button class="pill" data-ratio="4:3" type="button">4:3</button>
-          </div>
-        </div>
-        <div class="toolbar-group">
-          <button id="btnAnimate" class="btn btn-sm btn-ghost" type="button" title="Animer les effets sur image fixe">✦ Animer</button>
-          <button id="btnRandomize" class="btn btn-sm btn-ghost" type="button" title="Générer une combinaison aléatoire">⚄ Aléatoire</button>
-          <button id="btnUndo" class="btn btn-sm btn-ghost" type="button" disabled title="Annuler (Ctrl+Z)">↶</button>
-          <button id="btnRedo" class="btn btn-sm btn-ghost" type="button" disabled title="Rétablir (Ctrl+Y)">↷</button>
-        </div>
-      </div>
-
-      <div id="effectsRail" class="effects-rail" aria-label="Recettes rapides">
-        <span class="rail-label">Recettes</span>
-        <button class="chip" data-recipe="sc-vermilion" type="button">SC Vermilion</button>
-        <button class="chip" data-recipe="leo-mint" type="button">Leo Mint</button>
-        <button class="chip" data-recipe="leo-rgb" type="button">ASCII RGB</button>
-        <button class="chip" data-recipe="vt320-crt" type="button">VT320 CRT</button>
-        <button class="chip" data-recipe="gameboy-dmg" type="button">GameBoy DMG</button>
-        <button class="chip" data-recipe="vhs-tape" type="button">VHS Tape</button>
-        <button class="chip" data-recipe="pixel-sort" type="button">Pixel Sort</button>
-        <button class="chip" data-recipe="sobel-edges" type="button">Sobel Edges</button>
-        <button class="chip" data-recipe="risograph" type="button">Risograph</button>
-        <button class="chip" data-recipe="fluted-glass" type="button">Fluted Glass</button>
-        <button class="chip" data-recipe="frosted-optics" type="button">Frosted Optics</button>
-        <button class="chip" data-recipe="bayer-dither" type="button">Bayer Dither</button>
-        <button class="chip" data-recipe="halftone-print" type="button">Halftone</button>
-        <button class="chip" data-recipe="neon-plaid" type="button">Plaid</button>
-        <button class="chip" data-recipe="caustics-glow" type="button">Caustics</button>
-        <button class="chip" data-recipe="ripple-waves" type="button">Waves</button>
-        <button class="chip" data-recipe="ascii-blocks" type="button">Blocs</button>
-        <button class="chip" data-recipe="bento-mask" type="button">Bento</button>
-        <button class="chip" data-recipe="film-grain" type="button">Grain</button>
-      </div>
-
-      <div id="dropZone" class="drop-zone">
-        <canvas id="asciiCanvas" width="1120" height="630"></canvas>
-        <div id="emptyState" class="empty-state">
-          <div class="empty-kicker">( 01 ) — SIMON256PX STUDIO</div>
-          <h2 class="empty-title">Déposez une image, un GIF ou une vidéo</h2>
-          <p class="empty-sub">Moteur ASCII leo-code-art, couches &amp; effets Pryzm, dithering &amp; filtres rétro Grainrad — avec sauvegarde automatique.</p>
-          <div class="empty-actions">
-            <button id="btnLoadSampleImgEmpty" class="btn btn-primary" type="button">Image test</button>
-            <button id="btnLoadSampleEmpty" class="btn btn-ghost" type="button">Vidéo test</button>
-            <button id="btnGradientModeEmpty" class="btn btn-ghost" type="button">Dégradé seul</button>
-          </div>
-        </div>
-        <div id="statusBadge" class="status-badge" hidden>Prêt</div>
-      </div>
-
-      <div class="transport-bar">
-        <div class="transport-left">
-          <button id="btnPlayPause" class="btn btn-icon btn-ghost" type="button" disabled title="Lecture / Pause (Espace)">
-            <span id="playIcon">▶</span>
+        <div class="nav-section">
+          <div class="nav-section-title">Studios</div>
+          <button type="button" class="nav-item active" data-nav="studio" title="Studio">
+            <svg viewBox="0 0 16 16"><circle cx="6.2" cy="8" r="4"/><circle cx="9.8" cy="8" r="4"/></svg>
+            <span class="nav-label">Studio</span>
           </button>
-          <input id="seekBar" class="seek-bar" type="range" min="0" max="1000" value="0" disabled />
-          <span id="timeDisplay" class="mono-stat">00:00 / 00:00</span>
-          <span id="gridDisplay" class="mono-stat">—</span>
-        </div>
-        <div class="export-bar">
-          <select id="exportResSelect" class="select-compact" title="Résolution d'export">
-            <option value="preview">720p</option>
-            <option value="hd" selected>HD 1280</option>
-            <option value="fhd">FHD 1920</option>
-            <option value="2k">2K 2560</option>
-          </select>
-          <button id="btnExportPng" class="btn btn-sm btn-ghost" type="button" disabled>PNG</button>
-          <button id="btnExportWebm" class="btn btn-sm btn-ghost" type="button" disabled>WebM</button>
-          <button id="btnExportSvg" class="btn btn-sm btn-ghost" type="button" disabled>SVG</button>
-          <button id="btnExportTxt" class="btn btn-sm btn-ghost" type="button" disabled>TXT</button>
-          <button id="btnExportHtml" class="btn btn-sm btn-ghost" type="button" disabled>HTML</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== INSPECTOR SIDEBAR ==================== -->
-    <aside class="panel">
-      <div class="panel-head">
-        <div class="panel-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="ascii" role="tab" aria-selected="true" type="button">ASCII</button>
-          <button class="tab-btn" data-tab="layers" role="tab" aria-selected="false" type="button">Couches</button>
-          <button class="tab-btn" data-tab="effects" role="tab" aria-selected="false" type="button">Effets</button>
-          <button class="tab-btn" data-tab="grainrad" role="tab" aria-selected="false" type="button">Grainrad</button>
-        </div>
-        <button id="btnReset" class="btn btn-sm btn-ghost" type="button" title="Réinitialiser tous les réglages par défaut">Reset</button>
-      </div>
-
-      <div class="panel-body">
-        <!-- TAB 1: ASCII -->
-        <div class="tab-pane active" data-pane="ascii">
-          <details class="effect-card" open>
-            <summary>
-              <span>Moteur ASCII</span>
-              <input id="chkAsciiEnabled" type="checkbox" checked />
-            </summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="paletteSelect">Palette</label>
-                <select id="paletteSelect">
-                  <optgroup label="Signature &amp; Leo">
-                    <option value="leo-mint" selected>Leo Mint (Cyan/Menthe)</option>
-                    <option value="vermilion-sc">SC Vermilion (#D84122)</option>
-                    <option value="original-rgb">Couleurs originales (RGB)</option>
-                    <option value="mono-white">Monochrome Blanc</option>
-                    <option value="leo-warm">Leo Warm (Ambre)</option>
-                    <option value="cyber-pink">Cyber Pink</option>
-                    <option value="pryzm-aurora">Pryzm Aurora</option>
-                  </optgroup>
-                  <optgroup label="Grainrad Rétro &amp; Print">
-                    <option value="gameboy">GameBoy DMG-01 (4)</option>
-                    <option value="cga">CGA 16 Couleurs</option>
-                    <option value="pico8">PICO-8 (16)</option>
-                    <option value="c64">Commodore 64 (16)</option>
-                    <option value="cyberpunk">Cyberpunk Néon</option>
-                    <option value="risograph">Risograph Print</option>
-                    <option value="sepia">Sepia Vintage</option>
-                    <option value="newspaper">Newspaper (2)</option>
-                  </optgroup>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="asciiStyleSelect">Style de glyphes</label>
-                <select id="asciiStyleSelect">
-                  <option value="characters" selected>Caractères (Leo / Grainrad)</option>
-                  <option value="blocks">Blocs pleins</option>
-                  <option value="dots">Points lumineux</option>
-                  <option value="lines">Lignes horizontales</option>
-                  <option value="cross">Croix (+)</option>
-                  <option value="diagonal">Diagonales (/)</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="rampSelect">Jeu de caractères</label>
-                <select id="rampSelect">
-                  <option value="leo-hero" selected>Leo Hero ( .:;i=+xvAX80#@)</option>
-                  <option value="leo-water">Leo Water ( .:-~=+*#%)</option>
-                  <option value="standard">Grainrad Standard ( .:-=+*#%@)</option>
-                  <option value="detailed">Détaillé (70 car.)</option>
-                  <option value="minimal">Minimal ( .:+*#)</option>
-                  <option value="blocks">Blocs Unicode ( ░▒▓█)</option>
-                  <option value="braille">Grainrad Braille ( ⠁⠂⠃…⠿)</option>
-                  <option value="matrix">Grainrad Matrix Katakana</option>
-                  <option value="custom">Personnalisé…</option>
-                </select>
-              </div>
-              <div id="customRampWrap" class="ctrl" hidden>
-                <label for="customRampInput">Caractères perso (sombre → clair)</label>
-                <input id="customRampInput" type="text" value=" .:-=+*#%@" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="colsRange">Colonnes</label><span id="colsVal" class="ctrl-val">138</span></div>
-                <input id="colsRange" type="range" min="32" max="220" step="1" value="138" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="cellRatioRange">Ratio cellule</label><span id="cellRatioVal" class="ctrl-val">1.61</span></div>
-                <input id="cellRatioRange" type="range" min="1.0" max="2.4" step="0.005" value="1.61" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="bloomRange">Bloom / Halo</label><span id="bloomVal" class="ctrl-val">100%</span></div>
-                <input id="bloomRange" type="range" min="0" max="200" step="1" value="100" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="contrastRange">Contraste</label><span id="contrastVal" class="ctrl-val">1.15</span></div>
-                <input id="contrastRange" type="range" min="0.4" max="2.5" step="0.01" value="1.15" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="brightnessRange">Luminosité</label><span id="brightnessVal" class="ctrl-val">0.00</span></div>
-                <input id="brightnessRange" type="range" min="-0.5" max="0.5" step="0.005" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="thresholdRange">Seuil noir</label><span id="thresholdVal" class="ctrl-val">0.055</span></div>
-                <input id="thresholdRange" type="range" min="0" max="0.35" step="0.001" value="0.055" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="fpsSelect">FPS</label><span id="fpsVal" class="ctrl-val">24</span></div>
-                <select id="fpsSelect">
-                  <option value="12">12 fps</option>
-                  <option value="18">18 fps</option>
-                  <option value="24" selected>24 fps</option>
-                  <option value="30">30 fps</option>
-                  <option value="60">60 fps</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="speedRange">Vitesse</label><span id="speedVal" class="ctrl-val">1.0×</span></div>
-                <input id="speedRange" type="range" min="0.25" max="2.5" step="0.01" value="1.0" />
-              </div>
-              <div class="ctrl">
-                <label for="asciiBgSelect">Fond ASCII</label>
-                <select id="asciiBgSelect">
-                  <option value="solid" selected>Uni (#08090a)</option>
-                  <option value="transparent">Image en transparence</option>
-                </select>
-              </div>
-              <div class="check-grid">
-                <label class="check-item"><input id="chkVignette" type="checkbox" /> Vignette lat.</label>
-                <label class="check-item"><input id="chkDither" type="checkbox" checked /> Dither spatial</label>
-                <label class="check-item"><input id="chkInvert" type="checkbox" /> Inverser</label>
-                <label class="check-item"><input id="chkPureBlack" type="checkbox" /> Noir pur #000</label>
-              </div>
-            </div>
-          </details>
+          <button type="button" class="nav-item" data-nav="ascii-lab" title="ASCII Lab">
+            <svg viewBox="0 0 16 16"><path d="M5 3.5h6M6.5 3.5v4l-2.8 4.8A1 1 0 004.5 13.8h7a1 1 0 00.8-1.5L9.5 7.5v-4"/></svg>
+            <span class="nav-label">ASCII Lab</span>
+          </button>
         </div>
 
-        <!-- TAB 2: COUCHES (Pryzm) -->
-        <div class="tab-pane" data-pane="layers">
-          <details class="effect-card" open>
-            <summary><span>Média / Image</span><input id="chkMediaEnabled" type="checkbox" checked /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="imgFilterSelect">Filtre photo</label>
-                <select id="imgFilterSelect">
-                  <option value="none" selected>Aucun</option>
-                  <option value="bw">Noir &amp; Blanc</option>
-                  <option value="warm">Chaud</option>
-                  <option value="cool">Froid</option>
-                  <option value="vintage">Vintage</option>
-                  <option value="vivid">Vif</option>
-                  <option value="fade">Délavé</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgScaleRange">Échelle</label><span id="imgScaleVal" class="ctrl-val">1.00×</span></div>
-                <input id="imgScaleRange" type="range" min="0.4" max="2.5" step="0.005" value="1.0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgPosXRange">Position X</label><span id="imgPosXVal" class="ctrl-val">0%</span></div>
-                <input id="imgPosXRange" type="range" min="-1" max="1" step="0.005" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgPosYRange">Position Y</label><span id="imgPosYVal" class="ctrl-val">0%</span></div>
-                <input id="imgPosYRange" type="range" min="-1" max="1" step="0.005" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgBlurRange">Flou</label><span id="imgBlurVal" class="ctrl-val">0px</span></div>
-                <input id="imgBlurRange" type="range" min="0" max="24" step="0.1" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgBrightnessRange">Luminosité</label><span id="imgBrightnessVal" class="ctrl-val">0</span></div>
-                <input id="imgBrightnessRange" type="range" min="-0.6" max="0.6" step="0.005" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgContrastRange">Contraste</label><span id="imgContrastVal" class="ctrl-val">1.00</span></div>
-                <input id="imgContrastRange" type="range" min="0.3" max="2.4" step="0.01" value="1.0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgSaturationRange">Saturation</label><span id="imgSaturationVal" class="ctrl-val">1.00</span></div>
-                <input id="imgSaturationRange" type="range" min="0" max="2.5" step="0.01" value="1.0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="imgExposureRange">Exposition</label><span id="imgExposureVal" class="ctrl-val">0.00</span></div>
-                <input id="imgExposureRange" type="range" min="-1" max="1" step="0.01" value="0" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Dégradé Pryzm</span><input id="chkGradEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="gradPresetSelect">Palette dégradé</label>
-                <select id="gradPresetSelect">
-                  <option value="leo-cyan">Leo Cyan</option>
-                  <option value="graphite">Graphite</option>
-                  <option value="aurora">Aurora</option>
-                  <option value="sunset">Sunset</option>
-                  <option value="iridescent">Iridescent</option>
-                  <option value="forest">Forest</option>
-                </select>
-              </div>
-              <div class="color-row">
-                <input id="gradColor1" type="color" value="#061116" />
-                <input id="gradColor2" type="color" value="#0d3b46" />
-                <input id="gradColor3" type="color" value="#23a89a" />
-                <input id="gradColor4" type="color" value="#b8fff1" />
-              </div>
-              <div class="ctrl">
-                <label for="gradShapeSelect">Forme</label>
-                <select id="gradShapeSelect">
-                  <option value="warped" selected>Warped Field</option>
-                  <option value="linear">Linear</option>
-                  <option value="radial">Radial</option>
-                  <option value="conic">Conic</option>
-                  <option value="mesh">Mesh</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="gradBlendSelect">Fusion</label>
-                <select id="gradBlendSelect">
-                  <option value="source-over">Normal</option>
-                  <option value="overlay" selected>Overlay</option>
-                  <option value="screen">Screen</option>
-                  <option value="multiply">Multiply</option>
-                  <option value="color-dodge">Color Dodge</option>
-                  <option value="soft-light">Soft Light</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="gradOpacityRange">Opacité</label><span id="gradOpacityVal" class="ctrl-val">55%</span></div>
-                <input id="gradOpacityRange" type="range" min="0" max="1" step="0.005" value="0.55" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="gradWarpRange">Warp</label><span id="gradWarpVal" class="ctrl-val">0.55</span></div>
-                <input id="gradWarpRange" type="range" min="0" max="1.5" step="0.01" value="0.55" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="gradFlowRange">Flow</label><span id="gradFlowVal" class="ctrl-val">0.45</span></div>
-                <input id="gradFlowRange" type="range" min="0" max="1.5" step="0.01" value="0.45" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="gradScaleRange">Échelle</label><span id="gradScaleVal" class="ctrl-val">1.00</span></div>
-                <input id="gradScaleRange" type="range" min="0.4" max="2.5" step="0.01" value="1.0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="gradAngleRange">Angle</label><span id="gradAngleVal" class="ctrl-val">45°</span></div>
-                <input id="gradAngleRange" type="range" min="0" max="360" step="1" value="45" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Motifs / Masques</span><input id="chkPatternEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="patternLayoutSelect">Mise en page</label>
-                <select id="patternLayoutSelect">
-                  <option value="bento" selected>Bento</option>
-                  <option value="rounded">Rounded Grid</option>
-                  <option value="mosaic">Mosaic</option>
-                  <option value="circle">Circle Grid</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="patternColsRange">Colonnes</label><span id="patternColsVal" class="ctrl-val">4</span></div>
-                <input id="patternColsRange" type="range" min="2" max="8" step="1" value="4" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="patternRowsRange">Lignes</label><span id="patternRowsVal" class="ctrl-val">3</span></div>
-                <input id="patternRowsRange" type="range" min="2" max="8" step="1" value="3" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="patternGapRange">Espacement</label><span id="patternGapVal" class="ctrl-val">14px</span></div>
-                <input id="patternGapRange" type="range" min="0" max="40" step="1" value="14" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="patternRadiusRange">Arrondi</label><span id="patternRadiusVal" class="ctrl-val">18px</span></div>
-                <input id="patternRadiusRange" type="range" min="0" max="60" step="1" value="18" />
-              </div>
-              <div class="ctrl">
-                <label for="patternGapColor">Couleur fond</label>
-                <input id="patternGapColor" type="color" value="#0a0a0c" />
-              </div>
-              <button id="btnShufflePattern" class="btn btn-sm btn-ghost" type="button">⚄ Mélanger la grille</button>
-            </div>
-          </details>
-        </div>
-
-        <!-- TAB 3: EFFETS (Pryzm) -->
-        <div class="tab-pane" data-pane="effects">
-          <details class="effect-card">
-            <summary><span>Optics</span><input id="chkOpticsEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="opticsSoftnessRange">Softness</label><span id="opticsSoftnessVal" class="ctrl-val">0.00</span></div>
-                <input id="opticsSoftnessRange" type="range" min="0" max="1" step="0.005" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="opticsAberrationRange">Aberration chrom.</label><span id="opticsAberrationVal" class="ctrl-val">0.35</span></div>
-                <input id="opticsAberrationRange" type="range" min="0" max="1" step="0.005" value="0.35" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Glass Distortion</span><input id="chkGlassEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="glassModeSelect">Type de verre</label>
-                <select id="glassModeSelect">
-                  <option value="fluted" selected>Fluted (Cannelé)</option>
-                  <option value="mosaic">Mosaic</option>
-                  <option value="ripple">Ripple</option>
-                  <option value="frosted">Frosted (Dépoli)</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="glassAmountRange">Intensité</label><span id="glassAmountVal" class="ctrl-val">0.55</span></div>
-                <input id="glassAmountRange" type="range" min="0" max="1" step="0.005" value="0.55" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="glassStripsRange">Bandes</label><span id="glassStripsVal" class="ctrl-val">24</span></div>
-                <input id="glassStripsRange" type="range" min="4" max="80" step="1" value="24" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="glassShadowsRange">Ombres</label><span id="glassShadowsVal" class="ctrl-val">0.40</span></div>
-                <input id="glassShadowsRange" type="range" min="0" max="1" step="0.005" value="0.4" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="glassHighlightsRange">Reflets</label><span id="glassHighlightsVal" class="ctrl-val">0.40</span></div>
-                <input id="glassHighlightsRange" type="range" min="0" max="1" step="0.005" value="0.4" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Light</span><input id="chkLightEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="lightModeSelect">Mode lumière</label>
-                <select id="lightModeSelect">
-                  <option value="glow" selected>Glow</option>
-                  <option value="rays">Light Rays</option>
-                  <option value="iridescence">Iridescence</option>
-                  <option value="caustics">Caustics</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="lightIntensityRange">Intensité</label><span id="lightIntensityVal" class="ctrl-val">0.60</span></div>
-                <input id="lightIntensityRange" type="range" min="0" max="1" step="0.005" value="0.6" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="lightRadiusRange">Rayon</label><span id="lightRadiusVal" class="ctrl-val">0.55</span></div>
-                <input id="lightRadiusRange" type="range" min="0.15" max="1.2" step="0.005" value="0.55" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="lightSourceXRange">Source X</label><span id="lightSourceXVal" class="ctrl-val">50%</span></div>
-                <input id="lightSourceXRange" type="range" min="0" max="1" step="0.005" value="0.5" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="lightSourceYRange">Source Y</label><span id="lightSourceYVal" class="ctrl-val">35%</span></div>
-                <input id="lightSourceYRange" type="range" min="0" max="1" step="0.005" value="0.35" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Waves</span><input id="chkWavesEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="wavesDisplaceRange">Amplitude</label><span id="wavesDisplaceVal" class="ctrl-val">0.45</span></div>
-                <input id="wavesDisplaceRange" type="range" min="0" max="1" step="0.005" value="0.45" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="wavesFreqRange">Fréquence</label><span id="wavesFreqVal" class="ctrl-val">0.40</span></div>
-                <input id="wavesFreqRange" type="range" min="0.05" max="1" step="0.005" value="0.4" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="wavesSharpRange">Netteté</label><span id="wavesSharpVal" class="ctrl-val">0.25</span></div>
-                <input id="wavesSharpRange" type="range" min="0" max="1" step="0.005" value="0.25" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="wavesPhaseRange">Phase</label><span id="wavesPhaseVal" class="ctrl-val">0.00</span></div>
-                <input id="wavesPhaseRange" type="range" min="0" max="6.28" step="0.01" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="wavesFalloffRange">Atténuation</label><span id="wavesFalloffVal" class="ctrl-val">0.35</span></div>
-                <input id="wavesFalloffRange" type="range" min="0" max="1" step="0.005" value="0.35" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Pixelate</span><input id="chkPixelateEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="pixelateSizeRange">Résolution</label><span id="pixelateSizeVal" class="ctrl-val">64</span></div>
-                <input id="pixelateSizeRange" type="range" min="12" max="200" step="1" value="64" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Dither <span class="effect-card-tag">+GRAINRAD</span></span><input id="chkDitherEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="ditherAlgoSelect">Algorithme</label>
-                <select id="ditherAlgoSelect">
-                  <optgroup label="Ordonné (Pryzm / Grainrad)">
-                    <option value="bayer" selected>Bayer (Ordonné)</option>
-                    <option value="blue">Blue Noise</option>
-                    <option value="white">White Noise</option>
-                  </optgroup>
-                  <optgroup label="Diffusion d'erreur (Grainrad)">
-                    <option value="floyd-steinberg">Floyd-Steinberg</option>
-                    <option value="atkinson">Atkinson (Mac Classic)</option>
-                    <option value="stucki">Stucki</option>
-                    <option value="sierra">Sierra Lite</option>
-                  </optgroup>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="ditherPaletteSelect">Palette rétro (Grainrad)</label>
-                <select id="ditherPaletteSelect">
-                  <option value="none" selected>Aucune (Quantif. libre)</option>
-                  <option value="vermilion-sc">SC Vermilion</option>
-                  <option value="gameboy">GameBoy (4)</option>
-                  <option value="cga">CGA (16)</option>
-                  <option value="pico8">PICO-8 (16)</option>
-                  <option value="c64">Commodore 64 (16)</option>
-                  <option value="cyberpunk">Cyberpunk (6)</option>
-                  <option value="risograph">Risograph (5)</option>
-                  <option value="sepia">Sepia (6)</option>
-                  <option value="newspaper">Newspaper (2)</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="ditherMatrixSelect">Matrice Bayer</label>
-                <select id="ditherMatrixSelect">
-                  <option value="2">2×2 (Grossier)</option>
-                  <option value="4" selected>4×4 (Moyen)</option>
-                  <option value="8">8×8 (Fin)</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="ditherLevelsRange">Niveaux</label><span id="ditherLevelsVal" class="ctrl-val">4</span></div>
-                <input id="ditherLevelsRange" type="range" min="2" max="16" step="1" value="4" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="ditherPatRange">Échelle pixel</label><span id="ditherPatVal" class="ctrl-val">2</span></div>
-                <input id="ditherPatRange" type="range" min="1" max="8" step="1" value="2" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="ditherStrengthRange">Intensité</label><span id="ditherStrengthVal" class="ctrl-val">0.85</span></div>
-                <input id="ditherStrengthRange" type="range" min="0" max="1" step="0.01" value="0.85" />
-              </div>
-              <div class="ctrl">
-                <label for="ditherQuantizeSelect">Quantification</label>
-                <select id="ditherQuantizeSelect">
-                  <option value="rgb" selected>RGB</option>
-                  <option value="luma">Luminance</option>
-                </select>
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Halftone</span><input id="chkHalftoneEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="halftoneStyleSelect">Forme</label>
-                <select id="halftoneStyleSelect">
-                  <option value="dots" selected>Points</option>
-                  <option value="rings">Anneaux</option>
-                  <option value="squares">Carrés</option>
-                  <option value="triangles">Triangles</option>
-                  <option value="rhombus">Losanges</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="halftoneColorSelect">Couleur</label>
-                <select id="halftoneColorSelect">
-                  <option value="source" selected>Source</option>
-                  <option value="mono">Monochrome</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="halftoneCellRange">Taille cellule</label><span id="halftoneCellVal" class="ctrl-val">16px</span></div>
-                <input id="halftoneCellRange" type="range" min="6" max="42" step="1" value="16" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="halftoneDotRange">Échelle point</label><span id="halftoneDotVal" class="ctrl-val">0.85</span></div>
-                <input id="halftoneDotRange" type="range" min="0.2" max="1.4" step="0.01" value="0.85" />
-              </div>
-              <label class="check-item"><input id="chkHalftoneStagger" type="checkbox" checked /> Quinconce</label>
-              <div class="ctrl">
-                <label for="halftonePaperColor">Fond papier</label>
-                <input id="halftonePaperColor" type="color" value="#0a0a0c" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Plaid</span><input id="chkPlaidEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="plaidColRange">Colonnes</label><span id="plaidColVal" class="ctrl-val">44px</span></div>
-                <input id="plaidColRange" type="range" min="12" max="120" step="1" value="44" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="plaidRowRange">Lignes</label><span id="plaidRowVal" class="ctrl-val">44px</span></div>
-                <input id="plaidRowRange" type="range" min="12" max="120" step="1" value="44" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="plaidBandRange">Largeur bande</label><span id="plaidBandVal" class="ctrl-val">0.45</span></div>
-                <input id="plaidBandRange" type="range" min="0.1" max="1" step="0.01" value="0.45" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="plaidAngleRange">Angle</label><span id="plaidAngleVal" class="ctrl-val">0°</span></div>
-                <input id="plaidAngleRange" type="range" min="-90" max="90" step="1" value="0" />
-              </div>
-              <div class="ctrl">
-                <label for="plaidBlendSelect">Fusion</label>
-                <select id="plaidBlendSelect">
-                  <option value="screen" selected>Screen</option>
-                  <option value="overlay">Overlay</option>
-                  <option value="lighter">Add</option>
-                  <option value="multiply">Multiply</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="plaidColorSelect">Couleur</label>
-                <select id="plaidColorSelect">
-                  <option value="source" selected>Source</option>
-                  <option value="mono">Monochrome</option>
-                </select>
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Film Grain</span><input id="chkGrainEnabled" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grainAmountRange">Quantité</label><span id="grainAmountVal" class="ctrl-val">0.12</span></div>
-                <input id="grainAmountRange" type="range" min="0" max="0.5" step="0.002" value="0.12" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grainSizeRange">Taille grain</label><span id="grainSizeVal" class="ctrl-val">1.2</span></div>
-                <input id="grainSizeRange" type="range" min="1" max="4" step="0.05" value="1.2" />
-              </div>
-            </div>
-          </details>
-        </div>
-
-        <!-- TAB 4: GRAINRAD (Preprocessing, Artistic Filters & CRT/VHS Post-Processing) -->
-        <div class="tab-pane" data-pane="grainrad">
-          <details class="effect-card" open>
-            <summary><span>Prétraitement <span class="effect-card-tag">GRAINRAD</span></span></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="grColorModeSelect">Mode couleur</label>
-                <select id="grColorModeSelect">
-                  <option value="color" selected>Couleur</option>
-                  <option value="grayscale">Niveaux de gris</option>
-                  <option value="sepia">Sépia</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grHueRange">Rotation Teinte (Hue)</label><span id="grHueVal" class="ctrl-val">0°</span></div>
-                <input id="grHueRange" type="range" min="-180" max="180" step="1" value="0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grGammaRange">Gamma</label><span id="grGammaVal" class="ctrl-val">1.00</span></div>
-                <input id="grGammaRange" type="range" min="0.4" max="2.4" step="0.01" value="1.0" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grSharpnessRange">Netteté (Sharpen)</label><span id="grSharpnessVal" class="ctrl-val">0.00</span></div>
-                <input id="grSharpnessRange" type="range" min="0" max="2" step="0.01" value="0" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>CRT · Scanlines &amp; Phosphor</span><input id="chkGrScanlines" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grScanlinesOpacityRange">Opacité Scanlines</label><span id="grScanlinesOpacityVal" class="ctrl-val">0.28</span></div>
-                <input id="grScanlinesOpacityRange" type="range" min="0" max="0.8" step="0.005" value="0.28" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grScanlinesSpacingRange">Espacement</label><span id="grScanlinesSpacingVal" class="ctrl-val">4px</span></div>
-                <input id="grScanlinesSpacingRange" type="range" min="2" max="10" step="1" value="4" />
-              </div>
-              <label class="check-item"><input id="chkGrCrtCurve" type="checkbox" /> Courbure écran CRT</label>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grCrtCurveRange">Courbure CRT</label><span id="grCrtCurveVal" class="ctrl-val">0.18</span></div>
-                <input id="grCrtCurveRange" type="range" min="0" max="0.6" step="0.005" value="0.18" />
-              </div>
-              <label class="check-item"><input id="chkGrPhosphor" type="checkbox" /> Teinte Phosphor</label>
-              <div class="ctrl">
-                <label for="grPhosphorColorSelect">Couleur Phosphor</label>
-                <select id="grPhosphorColorSelect">
-                  <option value="green" selected>Vert Terminal (#33ff66)</option>
-                  <option value="amber">Ambre VT320 (#ffb020)</option>
-                  <option value="cyan">Cyan CRT (#28f0e4)</option>
-                  <option value="vermilion">SC Vermilion (#d84122)</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grPhosphorStrengthRange">Intensité Phosphor</label><span id="grPhosphorStrengthVal" class="ctrl-val">0.65</span></div>
-                <input id="grPhosphorStrengthRange" type="range" min="0" max="1" step="0.01" value="0.65" />
-              </div>
-              <label class="check-item"><input id="chkGrGlitch" type="checkbox" /> Glitch horizontal</label>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grGlitchRange">Intensité Glitch</label><span id="grGlitchVal" class="ctrl-val">0.35</span></div>
-                <input id="grGlitchRange" type="range" min="0" max="1" step="0.01" value="0.35" />
-              </div>
-              <label class="check-item"><input id="chkGrVignette" type="checkbox" /> Vignette radiale</label>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grVignetteRange">Vignette</label><span id="grVignetteVal" class="ctrl-val">0.50</span></div>
-                <input id="grVignetteRange" type="range" min="0" max="1" step="0.01" value="0.5" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>VHS Tape</span><input id="chkGrVhs" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grVhsDistortionRange">Distorsion</label><span id="grVhsDistortionVal" class="ctrl-val">0.45</span></div>
-                <input id="grVhsDistortionRange" type="range" min="0" max="1" step="0.01" value="0.45" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grVhsBleedRange">Color Bleed</label><span id="grVhsBleedVal" class="ctrl-val">0.50</span></div>
-                <input id="grVhsBleedRange" type="range" min="0" max="1" step="0.01" value="0.5" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grVhsNoiseRange">Bruit bande</label><span id="grVhsNoiseVal" class="ctrl-val">0.28</span></div>
-                <input id="grVhsNoiseRange" type="range" min="0" max="1" step="0.005" value="0.28" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grVhsTrackingRange">Erreur Tracking</label><span id="grVhsTrackingVal" class="ctrl-val">0.25</span></div>
-                <input id="grVhsTrackingRange" type="range" min="0" max="1" step="0.01" value="0.25" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Pixel Sort</span><input id="chkGrPixelSort" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="grPixelSortDirSelect">Direction</label>
-                <select id="grPixelSortDirSelect">
-                  <option value="horizontal" selected>Horizontale</option>
-                  <option value="vertical">Verticale</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grPixelSortThreshRange">Seuil</label><span id="grPixelSortThreshVal" class="ctrl-val">0.35</span></div>
-                <input id="grPixelSortThreshRange" type="range" min="0.05" max="0.9" step="0.005" value="0.35" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grPixelSortStrengthRange">Intensité</label><span id="grPixelSortStrengthVal" class="ctrl-val">0.75</span></div>
-                <input id="grPixelSortStrengthRange" type="range" min="0" max="1" step="0.01" value="0.75" />
-              </div>
-              <label class="check-item"><input id="chkGrPixelSortReverse" type="checkbox" /> Sens inversé</label>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Edge Detection</span><input id="chkGrEdge" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="grEdgeMethodSelect">Algorithme</label>
-                <select id="grEdgeMethodSelect">
-                  <option value="sobel" selected>Sobel</option>
-                  <option value="prewitt">Prewitt</option>
-                  <option value="laplacian">Laplacian</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <label for="grEdgeColorSelect">Couleur contours</label>
-                <select id="grEdgeColorSelect">
-                  <option value="source" selected>Source</option>
-                  <option value="mono">Blanc éditorial</option>
-                  <option value="accent">SC Vermilion</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grEdgeThreshRange">Seuil</label><span id="grEdgeThreshVal" class="ctrl-val">0.18</span></div>
-                <input id="grEdgeThreshRange" type="range" min="0.02" max="0.8" step="0.005" value="0.18" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grEdgeMixRange">Mélange</label><span id="grEdgeMixVal" class="ctrl-val">0.85</span></div>
-                <input id="grEdgeMixRange" type="range" min="0" max="1" step="0.01" value="0.85" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Contour · Isolines</span><input id="chkGrContour" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <label for="grContourFillSelect">Rendu</label>
-                <select id="grContourFillSelect">
-                  <option value="bands" selected>Bandes remplies</option>
-                  <option value="lines">Lignes seules</option>
-                </select>
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grContourLevelsRange">Niveaux</label><span id="grContourLevelsVal" class="ctrl-val">7</span></div>
-                <input id="grContourLevelsRange" type="range" min="3" max="16" step="1" value="7" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Crosshatch (Gravure)</span><input id="chkGrCrosshatch" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grCrosshatchSpacingRange">Espacement</label><span id="grCrosshatchSpacingVal" class="ctrl-val">8px</span></div>
-                <input id="grCrosshatchSpacingRange" type="range" min="4" max="18" step="1" value="8" />
-              </div>
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grCrosshatchWeightRange">Épaisseur trait</label><span id="grCrosshatchWeightVal" class="ctrl-val">1.1</span></div>
-                <input id="grCrosshatchWeightRange" type="range" min="0.5" max="2.5" step="0.02" value="1.1" />
-              </div>
-            </div>
-          </details>
-
-          <details class="effect-card">
-            <summary><span>Threshold / Duotone</span><input id="chkGrThreshold" type="checkbox" /></summary>
-            <div class="card-body">
-              <div class="ctrl">
-                <div class="ctrl-row"><label for="grThresholdPointRange">Seuil</label><span id="grThresholdPointVal" class="ctrl-val">0.50</span></div>
-                <input id="grThresholdPointRange" type="range" min="0.05" max="0.95" step="0.005" value="0.5" />
-              </div>
-              <div class="color-row-2">
-                <div class="ctrl"><label for="grThresholdFg">Clair</label><input id="grThresholdFg" type="color" value="#E9E9E4" /></div>
-                <div class="ctrl"><label for="grThresholdBg">Sombre</label><input id="grThresholdBg" type="color" value="#0A0A0C" /></div>
-              </div>
-            </div>
-          </details>
+        <div class="nav-section">
+          <div class="nav-section-title">Library</div>
+          <button type="button" class="nav-item" data-nav="inspiration" title="Inspiration">
+            <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="9" y="2.5" width="4.5" height="4.5" rx="1"/><rect x="2.5" y="9" width="4.5" height="4.5" rx="1"/><rect x="9" y="9" width="4.5" height="4.5" rx="1"/></svg>
+            <span class="nav-label">Inspiration</span>
+          </button>
+          <button type="button" class="nav-item" data-nav="my-work" title="My work">
+            <svg viewBox="0 0 16 16"><path d="M2.5 4.5A1.5 1.5 0 014 3h2.6l1.3 1.5H12A1.5 1.5 0 0113.5 6v5.5A1.5 1.5 0 0112 13H4a1.5 1.5 0 01-1.5-1.5V4.5z"/></svg>
+            <span class="nav-label">My work</span>
+            <span class="nav-badge" id="worksCountBadge">0</span>
+          </button>
         </div>
       </div>
 
-      <div class="panel-foot">
-        <span id="sourceInfo">Aucune source chargée</span>
-        <span class="persist-pill" title="Vos réglages sont conservés automatiquement">AUTO-SAVE</span>
+      <div class="nav-bottom">
+        <a href="https://ko-fi.com/simon256px" target="_blank" rel="noopener noreferrer" class="nav-item" title="Support on Ko-fi">
+          <svg viewBox="0 0 16 16"><path d="M3 5.5h7.5v4a3.2 3.2 0 01-3.2 3.2H6.2A3.2 3.2 0 013 9.5v-4z"/><path d="M10.5 6.5h1.5a1.5 1.5 0 010 3h-1.5"/></svg>
+          <span class="nav-label">Ko-fi</span>
+          <span class="nav-ext">↗</span>
+        </a>
+        <a href="https://github.com/Simon256px/simon256px-ascii-art" target="_blank" rel="noopener noreferrer" class="nav-item" title="GitHub Repository">
+          <svg viewBox="0 0 16 16"><path d="M6.2 12.2c-2.5.8-2.5-1.3-3.5-1.6m7 2.8v-2c0-.6-.2-1.1-.6-1.4 2-.2 4-1 4-4.3 0-1-.3-1.8-1-2.4.1-.3.4-1.2-.1-2.4 0 0-.8-.2-2.5 1a8.5 8.5 0 00-4.6 0C3.2.7 2.4.9 2.4.9c-.5 1.2-.2 2.1-.1 2.4-.7.6-1 1.4-1 2.4 0 3.3 2 4.1 4 4.3-.4.3-.6.8-.6 1.4v2"/></svg>
+          <span class="nav-label">GitHub</span>
+          <span class="nav-ext">↗</span>
+        </a>
+        <button type="button" class="nav-item" id="btnCollapseNav" title="Collapse sidebar">
+          <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11" rx="1.8"/><path d="M6 2.5v11"/></svg>
+          <span class="nav-label">Collapse</span>
+        </button>
       </div>
     </aside>
-  </main>
 
-  <!-- ==================== MES CRÉATIONS GALLERY VIEW ==================== -->
-  <section id="galleryView" class="gallery-view" hidden>
-    <div class="gallery-header">
-      <div>
-        <div class="gallery-kicker">( 02 ) — ARCHIVE LOCALE · INDEXEDDB</div>
-        <h1 class="gallery-title">Mes créations</h1>
-        <p class="gallery-subtitle">Tout ce que vous avez sauvegardé, avec l'image source et tous les réglages intacts. Ouvrez une carte pour reprendre exactement où vous vous êtes arrêté.</p>
+    <!-- 2. Effects Card -->
+    <aside class="panel-card effects-card" id="effectsCard" aria-label="Effects">
+      <div class="card-header">
+        <span class="card-title">Effects</span>
       </div>
-      <div class="gallery-header-right">
-        <div id="galleryFilters" class="gallery-filters">
-          <button class="gallery-filter-btn active" data-filter="all" type="button">Tout</button>
-          <button class="gallery-filter-btn" data-filter="image" type="button">Images</button>
-          <button class="gallery-filter-btn" data-filter="motion" type="button">Vidéos / GIF</button>
-          <button class="gallery-filter-btn" data-filter="gradient" type="button">Dégradés</button>
+      <div class="effects-scroll" id="effectsSwatches"></div>
+    </aside>
+
+    <!-- 3. Center Stage Card -->
+    <main class="panel-card stage-card">
+      <header class="stage-toolbar">
+        <div class="toolbar-group">
+          <button type="button" class="icon-btn" id="btnRandomize" title="Randomize look">
+            <svg viewBox="0 0 16 16"><path d="M2.5 4.5h2.2c1.2 0 2 .6 2.7 1.7l1.2 1.8c.7 1.1 1.5 1.7 2.7 1.7h2.2"/><path d="M11.5 7.7l2 2-2 2"/><path d="M2.5 11.5h2.2c1.2 0 2-.6 2.7-1.7"/><path d="M11.5 2.5l2 2-2 2"/><path d="M8.6 6.2c.7-1.1 1.5-1.7 2.7-1.7h2.2"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnReset" title="Reset all settings">
+            <svg viewBox="0 0 16 16"><path d="M3 8a5 5 0 101.4-3.5L3 6"/><path d="M3 3v3h3"/></svg>
+          </button>
+          <button type="button" class="pill-btn" id="btnAnimate" title="Animate procedural effects">
+            <svg viewBox="0 0 16 16"><path d="M5 3.5l7.5 4.5L5 12.5V3.5z"/></svg>
+            <span>Animate</span>
+          </button>
+          <button type="button" class="pill-btn speed-btn" id="btnSpeedCycle" title="Playback / animation speed">1.0×</button>
+          <button type="button" class="pill-btn" id="btnAddMedia" title="Upload image, video, or GIF">
+            <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+            <span>Media</span>
+          </button>
+          <input type="file" id="fileInput" accept="image/*,video/*,.gif" hidden />
+          <input type="file" id="importJsonInput" accept="application/json,.json" hidden />
         </div>
-        <button id="btnNewWork" class="btn btn-ink" type="button">+ Nouveau</button>
+
+        <div class="aspect-segmented" id="aspectBar" role="group" aria-label="Aspect ratio">
+          <button type="button" class="aspect-seg-btn active" data-aspect="source" title="Fill / Source">
+            <svg viewBox="0 0 16 16"><path d="M3.5 6V3.5H6M10 3.5h2.5V6M12.5 10v2.5H10M6 12.5H3.5V10"/></svg>
+          </button>
+          <button type="button" class="aspect-seg-btn" data-aspect="1:1" title="Square (1:1)">
+            <svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/></svg>
+          </button>
+          <button type="button" class="aspect-seg-btn" data-aspect="3:4" title="Portrait (3:4)">
+            <svg viewBox="0 0 16 16"><rect x="4.5" y="2.5" width="7" height="11" rx="1.5"/></svg>
+          </button>
+          <button type="button" class="aspect-seg-btn" data-aspect="4:3" title="Landscape (4:3)">
+            <svg viewBox="0 0 16 16"><rect x="2.5" y="4.5" width="11" height="7" rx="1.5"/></svg>
+          </button>
+          <button type="button" class="aspect-seg-btn" id="btnMoreRatios" title="More aspect ratios">
+            <svg viewBox="0 0 16 16"><circle cx="4" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+
+        <div class="toolbar-group">
+          <button type="button" class="pill-btn ghost" id="btnShare" title="Copy preset JSON to clipboard">
+            <svg viewBox="0 0 16 16"><circle cx="11.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="8" r="1.5"/><circle cx="11.5" cy="12.5" r="1.5"/><path d="M5.8 7.2l4.4-2.8M5.8 8.8l4.4 2.8"/></svg>
+            <span>Share</span>
+          </button>
+          <button type="button" class="pill-btn primary" id="btnSaveWork" title="Save to My work (Ctrl+S)">
+            <svg viewBox="0 0 16 16"><path d="M3.5 2.5h7.2l2.8 2.8v8.2h-10V2.5z"/><path d="M5.5 2.5v3.5h5V2.5M5.5 13.5v-4h5v4"/></svg>
+            <span>Save</span>
+          </button>
+          <button type="button" class="pill-btn" id="btnToggleExport" title="Open Export drawer">
+            <svg viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>
+            <span>Export</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="stage-body">
+        <!-- View 1: Studio Canvas -->
+        <div class="stage-view" id="studioCanvasView">
+          <div class="canvas-viewport aspect-fill" id="dropZone">
+            <canvas id="asciiCanvas"></canvas>
+            <div class="status-toast" id="statusBadge"></div>
+
+            <div class="empty-overlay hidden" id="emptyState">
+              <div class="empty-title">Drop an image, video, or GIF</div>
+              <div class="empty-sub">Supports PNG, JPG, WebP, MP4, WebM, MOV, GIF — or start directly with a procedural Gradient.</div>
+              <div class="empty-actions">
+                <button type="button" class="pill-btn primary" id="btnEmptyUpload">Choose Media</button>
+                <button type="button" class="pill-btn" id="btnEmptyGradient">Gradient Mode</button>
+              </div>
+            </div>
+
+            <!-- Minimal Floating Media Bar -->
+            <div class="media-bar hidden" id="mediaBar">
+              <button type="button" class="icon-btn" id="btnPlayPause" title="Play / Pause">
+                <svg id="playIcon" viewBox="0 0 16 16"><path d="M5 3.5l7.5 4.5L5 12.5V3.5z"/></svg>
+              </button>
+              <input type="range" id="seekBar" class="seek-slider" min="0" max="1000" value="0" />
+              <span class="media-meta" id="timeDisplay">00:00</span>
+              <span class="media-grid-meta" id="gridDisplay">—</span>
+              <span class="media-meta" id="sourceInfo"></span>
+              <button type="button" class="icon-btn" id="btnClearMedia" title="Switch to Gradient only">
+                <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- View 2: Inspiration Gallery -->
+        <div class="stage-view hidden" id="inspirationView">
+          <div class="gallery-view">
+            <div class="gallery-head">
+              <div class="gallery-title-wrap">
+                <h2 class="gallery-title">Inspiration</h2>
+                <span class="gallery-sub">Click any look to load it into Studio</span>
+              </div>
+              <button type="button" class="pill-btn" id="btnInspoBack">Back to Studio</button>
+            </div>
+            <div class="gallery-grid" id="inspirationGrid"></div>
+          </div>
+        </div>
+
+        <!-- View 3: My Work (IndexedDB) Gallery -->
+        <div class="stage-view hidden" id="myWorkView">
+          <div class="gallery-view">
+            <div class="gallery-head">
+              <div class="gallery-title-wrap">
+                <h2 class="gallery-title">My work</h2>
+                <span class="gallery-sub" id="myWorkSubtitle">Saved locally in your browser</span>
+              </div>
+              <div class="gallery-filters" id="galleryFilters">
+                <button type="button" class="filter-pill active" data-filter="all">All</button>
+                <button type="button" class="filter-pill" data-filter="image">Image</button>
+                <button type="button" class="filter-pill" data-filter="video">Video</button>
+                <button type="button" class="filter-pill" data-filter="gif">GIF</button>
+                <button type="button" class="filter-pill" data-filter="gradient">Gradient</button>
+                <button type="button" class="pill-btn" id="btnImportJsonGallery">Import JSON</button>
+                <button type="button" class="pill-btn primary" id="btnNewWork">+ New</button>
+              </div>
+            </div>
+            <div class="gallery-grid" id="worksGrid"></div>
+            <div class="gallery-empty hidden" id="worksEmpty">
+              <div>No saved creations yet.</div>
+              <button type="button" class="pill-btn primary" id="btnEmptySaveNow">Save current studio</button>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+    </main>
 
-    <div id="worksGrid" class="works-grid"></div>
-
-    <div id="galleryEmpty" class="gallery-empty" hidden>
-      <div class="empty-kicker">( 00 ) — AUCUNE CRÉATION</div>
-      <h2 class="empty-title">Votre archive est vide pour le moment</h2>
-      <p class="empty-sub">Retouchez une image, un GIF ou un dégradé dans le Studio puis cliquez sur « Sauvegarder » pour la retrouver ici avec tous ses paramètres.</p>
-      <button id="btnEmptyGoStudio" class="btn btn-primary" type="button">Ouvrir le Studio</button>
-    </div>
-  </section>
-
-  <!-- ==================== MODAL SAVE / RENAME ==================== -->
-  <div id="workModal" class="modal-backdrop" hidden>
-    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="workModalTitle">
-      <div id="workModalKicker" class="modal-kicker">( SAUVEGARDE )</div>
-      <h3 id="workModalTitle" class="modal-title">Nommer la création</h3>
-      <div class="ctrl">
-        <label for="workModalInput">Titre</label>
-        <input id="workModalInput" type="text" placeholder="Ex. Indigo Mist, Portrait CRT..." />
+    <!-- 4. Props Card -->
+    <aside class="panel-card props-card" aria-label="Properties">
+      <div class="card-header">
+        <span class="card-title">Props</span>
+        <div class="props-actions">
+          <button type="button" class="icon-btn" id="btnUndo" title="Undo (Ctrl+Z)" disabled>
+            <svg viewBox="0 0 16 16"><path d="M5 6.5H10.5a3 3 0 010 6H8"/><path d="M7 4.5L4.5 6.5 7 8.5"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btnRedo" title="Redo (Ctrl+Y)" disabled>
+            <svg viewBox="0 0 16 16"><path d="M11 6.5H5.5a3 3 0 000 6H8"/><path d="M9 4.5l2.5 2-2.5 2"/></svg>
+          </button>
+        </div>
       </div>
+      <div class="props-scroll" id="propsList">
+      <section class="prop-accordion" data-prop="media">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="media">
+          <span class="prop-head-left">
+            <span>Image / Media</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-btn-row cols-3">
+            <button type="button" class="prop-mini-btn" id="btnSampleImage">Test Img</button>
+            <button type="button" class="prop-mini-btn" id="btnSampleVideo">Test Vid</button>
+            <button type="button" class="prop-mini-btn" id="btnGradientMode">Gradient</button>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="mediaEnabledToggle" checked /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Filter</span>
+            <select id="imgFilterSelect" class="prop-select"><option value="none" selected>None</option><option value="bw">B&W</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="vintage">Vintage</option><option value="vivid">Vivid</option><option value="fade">Fade</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Color Mode</span>
+            <select id="grColorModeSelect" class="prop-select"><option value="color" selected>Color</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Scale">Scale</span>
+            <input type="number" id="imgScaleRangeNum" class="prop-num" min="0.4" max="2.5" step="0.005" value="1" data-sync-range="imgScaleRange" />
+            <input type="range" id="imgScaleRange" class="prop-range" min="0.4" max="2.5" step="0.005" value="1" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Position X">Position X</span>
+            <input type="number" id="imgPosXRangeNum" class="prop-num" min="-1" max="1" step="0.005" value="0" data-sync-range="imgPosXRange" />
+            <input type="range" id="imgPosXRange" class="prop-range" min="-1" max="1" step="0.005" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Position Y">Position Y</span>
+            <input type="number" id="imgPosYRangeNum" class="prop-num" min="-1" max="1" step="0.005" value="0" data-sync-range="imgPosYRange" />
+            <input type="range" id="imgPosYRange" class="prop-range" min="-1" max="1" step="0.005" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Blur">Blur</span>
+            <input type="number" id="imgBlurRangeNum" class="prop-num" min="0" max="24" step="0.1" value="0" data-sync-range="imgBlurRange" />
+            <input type="range" id="imgBlurRange" class="prop-range" min="0" max="24" step="0.1" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Brightness">Brightness</span>
+            <input type="number" id="imgBrightnessRangeNum" class="prop-num" min="-0.6" max="0.6" step="0.005" value="0" data-sync-range="imgBrightnessRange" />
+            <input type="range" id="imgBrightnessRange" class="prop-range" min="-0.6" max="0.6" step="0.005" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Contrast">Contrast</span>
+            <input type="number" id="imgContrastRangeNum" class="prop-num" min="0.3" max="2.4" step="0.01" value="1" data-sync-range="imgContrastRange" />
+            <input type="range" id="imgContrastRange" class="prop-range" min="0.3" max="2.4" step="0.01" value="1" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Saturation">Saturation</span>
+            <input type="number" id="imgSaturationRangeNum" class="prop-num" min="0" max="2.5" step="0.01" value="1" data-sync-range="imgSaturationRange" />
+            <input type="range" id="imgSaturationRange" class="prop-range" min="0" max="2.5" step="0.01" value="1" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Exposure">Exposure</span>
+            <input type="number" id="imgExposureRangeNum" class="prop-num" min="-1" max="1" step="0.01" value="0" data-sync-range="imgExposureRange" />
+            <input type="range" id="imgExposureRange" class="prop-range" min="-1" max="1" step="0.01" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Hue">Hue</span>
+            <input type="number" id="grHueRangeNum" class="prop-num" min="-180" max="180" step="1" value="0" data-sync-range="grHueRange" />
+            <input type="range" id="grHueRange" class="prop-range" min="-180" max="180" step="1" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Gamma">Gamma</span>
+            <input type="number" id="grGammaRangeNum" class="prop-num" min="0.4" max="2.4" step="0.01" value="1" data-sync-range="grGammaRange" />
+            <input type="range" id="grGammaRange" class="prop-range" min="0.4" max="2.4" step="0.01" value="1" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Sharpness">Sharpness</span>
+            <input type="number" id="grSharpnessRangeNum" class="prop-num" min="0" max="2" step="0.01" value="0" data-sync-range="grSharpnessRange" />
+            <input type="range" id="grSharpnessRange" class="prop-range" min="0" max="2" step="0.01" value="0" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion open" data-prop="ascii">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="ascii">
+          <span class="prop-head-left">
+            <span>ASCII</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="asciiEnabledToggle" checked /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Palette</span>
+            <select id="paletteSelect" class="prop-select"><option value="leo-mint" selected>Leo Mint</option><option value="vermilion-sc">SC Vermilion</option><option value="original-rgb">Original RGB</option><option value="mono-white">Mono White</option><option value="leo-warm">Leo Warm</option><option value="cyber-pink">Cyber Pink</option><option value="pryzm-aurora">Pryzm Aurora</option><option value="gameboy">GameBoy DMG</option><option value="cga">CGA 16</option><option value="pico8">PICO-8</option><option value="c64">Commodore 64</option><option value="cyberpunk">Cyberpunk</option><option value="risograph">Risograph</option><option value="sepia">Sepia</option><option value="newspaper">Newspaper</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Style</span>
+            <select id="asciiStyleSelect" class="prop-select"><option value="characters" selected>Characters</option><option value="blocks">Blocks</option><option value="dots">Dots</option><option value="lines">Lines</option><option value="cross">Cross (+)</option><option value="diagonal">Diagonal (/)</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Charset</span>
+            <select id="rampSelect" class="prop-select"><option value="leo-hero" selected>Leo Hero</option><option value="leo-water">Leo Water</option><option value="standard">Standard</option><option value="detailed">Detailed (70)</option><option value="minimal">Minimal</option><option value="blocks">Unicode Blocks</option><option value="braille">Braille</option><option value="matrix">Matrix Katakana</option><option value="custom">Custom…</option></select>
+          </div>
+          <div class="prop-row" id="customRampRow" style="display:none;">
+            <span class="prop-label">Custom</span>
+            <input type="text" id="customRampInput" class="prop-text" value=" .:-=+*#%@" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Background</span>
+            <select id="asciiBgSelect" class="prop-select"><option value="solid" selected>Solid (#08090a)</option><option value="transparent">Transparent</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Columns">Columns</span>
+            <input type="number" id="colsRangeNum" class="prop-num" min="32" max="220" step="1" value="138" data-sync-range="colsRange" />
+            <input type="range" id="colsRange" class="prop-range" min="32" max="220" step="1" value="138" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Cell Ratio">Cell Ratio</span>
+            <input type="number" id="cellRatioRangeNum" class="prop-num" min="1" max="2.4" step="0.005" value="1.61" data-sync-range="cellRatioRange" />
+            <input type="range" id="cellRatioRange" class="prop-range" min="1" max="2.4" step="0.005" value="1.61" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Bloom">Bloom</span>
+            <input type="number" id="bloomRangeNum" class="prop-num" min="0" max="200" step="1" value="100" data-sync-range="bloomRange" />
+            <input type="range" id="bloomRange" class="prop-range" min="0" max="200" step="1" value="100" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Contrast">Contrast</span>
+            <input type="number" id="contrastRangeNum" class="prop-num" min="0.4" max="2.5" step="0.01" value="1.15" data-sync-range="contrastRange" />
+            <input type="range" id="contrastRange" class="prop-range" min="0.4" max="2.5" step="0.01" value="1.15" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Brightness">Brightness</span>
+            <input type="number" id="brightnessRangeNum" class="prop-num" min="-0.5" max="0.5" step="0.005" value="0" data-sync-range="brightnessRange" />
+            <input type="range" id="brightnessRange" class="prop-range" min="-0.5" max="0.5" step="0.005" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Threshold">Threshold</span>
+            <input type="number" id="thresholdRangeNum" class="prop-num" min="0" max="0.35" step="0.001" value="0.055" data-sync-range="thresholdRange" />
+            <input type="range" id="thresholdRange" class="prop-range" min="0" max="0.35" step="0.001" value="0.055" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Spatial Dither</span>
+            <label class="switch"><input type="checkbox" id="ditherCheck" checked /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Side Vignette</span>
+            <label class="switch"><input type="checkbox" id="vignetteCheck" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Invert Luma</span>
+            <label class="switch"><input type="checkbox" id="invertCheck" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Pure Black</span>
+            <label class="switch"><input type="checkbox" id="pureBlackCheck" /><span class="switch-track"></span></label>
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="gradient">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="gradient">
+          <span class="prop-head-left">
+            <span>Gradient</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="gradEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="grad-bar-preview" id="gradBarPreview"></div>
+          <div class="grad-stops-row">
+            <label class="color-stop-cell"><input type="color" id="gradColor1" class="color-stop-input" value="#061116" /><span class="color-stop-hex" id="gradHex1">#061116</span></label>
+            <label class="color-stop-cell"><input type="color" id="gradColor2" class="color-stop-input" value="#0d3b46" /><span class="color-stop-hex" id="gradHex2">#0D3B46</span></label>
+            <label class="color-stop-cell"><input type="color" id="gradColor3" class="color-stop-input" value="#23a89a" /><span class="color-stop-hex" id="gradHex3">#23A89A</span></label>
+            <label class="color-stop-cell"><input type="color" id="gradColor4" class="color-stop-input" value="#b8fff1" /><span class="color-stop-hex" id="gradHex4">#B8FFF1</span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Preset</span>
+            <select id="gradPresetSelect" class="prop-select"><option value="leo-cyan" selected>Leo Cyan</option><option value="graphite">Graphite</option><option value="aurora">Aurora</option><option value="sunset">Sunset</option><option value="iridescent">Iridescent</option><option value="forest">Forest</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Shape</span>
+            <select id="gradShapeSelect" class="prop-select"><option value="warped" selected>Warped Field</option><option value="linear">Linear</option><option value="radial">Radial</option><option value="conic">Conic</option><option value="mesh">Mesh</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Blend</span>
+            <select id="gradBlendSelect" class="prop-select"><option value="source-over">Normal</option><option value="overlay" selected>Overlay</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="color-dodge">Color Dodge</option><option value="soft-light">Soft Light</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Opacity">Opacity</span>
+            <input type="number" id="gradOpacityRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.55" data-sync-range="gradOpacityRange" />
+            <input type="range" id="gradOpacityRange" class="prop-range" min="0" max="1" step="0.005" value="0.55" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Angle">Angle</span>
+            <input type="number" id="gradAngleRangeNum" class="prop-num" min="0" max="360" step="1" value="45" data-sync-range="gradAngleRange" />
+            <input type="range" id="gradAngleRange" class="prop-range" min="0" max="360" step="1" value="45" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Warp">Warp</span>
+            <input type="number" id="gradWarpRangeNum" class="prop-num" min="0" max="1.5" step="0.01" value="0.55" data-sync-range="gradWarpRange" />
+            <input type="range" id="gradWarpRange" class="prop-range" min="0" max="1.5" step="0.01" value="0.55" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Flow">Flow</span>
+            <input type="number" id="gradFlowRangeNum" class="prop-num" min="0" max="1.5" step="0.01" value="0.45" data-sync-range="gradFlowRange" />
+            <input type="range" id="gradFlowRange" class="prop-range" min="0" max="1.5" step="0.01" value="0.45" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Scale">Scale</span>
+            <input type="number" id="gradScaleRangeNum" class="prop-num" min="0.4" max="2.5" step="0.01" value="1" data-sync-range="gradScaleRange" />
+            <input type="range" id="gradScaleRange" class="prop-range" min="0.4" max="2.5" step="0.01" value="1" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="pattern">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="pattern">
+          <span class="prop-head-left">
+            <span>Pattern</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="patternEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Layout</span>
+            <select id="patternLayoutSelect" class="prop-select"><option value="bento" selected>Bento</option><option value="rounded">Rounded Grid</option><option value="mosaic">Mosaic</option><option value="circle">Circle Grid</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Columns">Columns</span>
+            <input type="number" id="patternColsRangeNum" class="prop-num" min="2" max="8" step="1" value="4" data-sync-range="patternColsRange" />
+            <input type="range" id="patternColsRange" class="prop-range" min="2" max="8" step="1" value="4" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Rows">Rows</span>
+            <input type="number" id="patternRowsRangeNum" class="prop-num" min="2" max="8" step="1" value="3" data-sync-range="patternRowsRange" />
+            <input type="range" id="patternRowsRange" class="prop-range" min="2" max="8" step="1" value="3" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Gap">Gap</span>
+            <input type="number" id="patternGapRangeNum" class="prop-num" min="0" max="40" step="1" value="14" data-sync-range="patternGapRange" />
+            <input type="range" id="patternGapRange" class="prop-range" min="0" max="40" step="1" value="14" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Radius">Radius</span>
+            <input type="number" id="patternRadiusRangeNum" class="prop-num" min="0" max="60" step="1" value="18" data-sync-range="patternRadiusRange" />
+            <input type="range" id="patternRadiusRange" class="prop-range" min="0" max="60" step="1" value="18" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Gap Color</span>
+            <input type="color" id="patternGapColor" class="prop-color-inline" value="#08090a" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="optics">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="optics">
+          <span class="prop-head-left">
+            <span>Optics</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="opticsEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Softness">Softness</span>
+            <input type="number" id="opticsSoftnessRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0" data-sync-range="opticsSoftnessRange" />
+            <input type="range" id="opticsSoftnessRange" class="prop-range" min="0" max="1" step="0.005" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Aberration">Aberration</span>
+            <input type="number" id="opticsAberrationRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.35" data-sync-range="opticsAberrationRange" />
+            <input type="range" id="opticsAberrationRange" class="prop-range" min="0" max="1" step="0.005" value="0.35" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="light">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="light">
+          <span class="prop-head-left">
+            <span>Light</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="lightEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Mode</span>
+            <select id="lightModeSelect" class="prop-select"><option value="glow" selected>Glow</option><option value="rays">Light Rays</option><option value="iridescence">Iridescence</option><option value="caustics">Caustics</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Intensity">Intensity</span>
+            <input type="number" id="lightIntensityRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.6" data-sync-range="lightIntensityRange" />
+            <input type="range" id="lightIntensityRange" class="prop-range" min="0" max="1" step="0.005" value="0.6" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Radius">Radius</span>
+            <input type="number" id="lightRadiusRangeNum" class="prop-num" min="0.15" max="1.2" step="0.005" value="0.55" data-sync-range="lightRadiusRange" />
+            <input type="range" id="lightRadiusRange" class="prop-range" min="0.15" max="1.2" step="0.005" value="0.55" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Source X">Source X</span>
+            <input type="number" id="lightSourceXRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.5" data-sync-range="lightSourceXRange" />
+            <input type="range" id="lightSourceXRange" class="prop-range" min="0" max="1" step="0.005" value="0.5" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Source Y">Source Y</span>
+            <input type="number" id="lightSourceYRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.35" data-sync-range="lightSourceYRange" />
+            <input type="range" id="lightSourceYRange" class="prop-range" min="0" max="1" step="0.005" value="0.35" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="waves">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="waves">
+          <span class="prop-head-left">
+            <span>Waves</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="wavesEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Displace">Displace</span>
+            <input type="number" id="wavesDisplaceRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.45" data-sync-range="wavesDisplaceRange" />
+            <input type="range" id="wavesDisplaceRange" class="prop-range" min="0" max="1" step="0.005" value="0.45" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Frequency">Frequency</span>
+            <input type="number" id="wavesFreqRangeNum" class="prop-num" min="0.05" max="1" step="0.005" value="0.4" data-sync-range="wavesFreqRange" />
+            <input type="range" id="wavesFreqRange" class="prop-range" min="0.05" max="1" step="0.005" value="0.4" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Sharpness">Sharpness</span>
+            <input type="number" id="wavesSharpRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.25" data-sync-range="wavesSharpRange" />
+            <input type="range" id="wavesSharpRange" class="prop-range" min="0" max="1" step="0.005" value="0.25" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Phase">Phase</span>
+            <input type="number" id="wavesPhaseRangeNum" class="prop-num" min="0" max="6.28" step="0.01" value="0" data-sync-range="wavesPhaseRange" />
+            <input type="range" id="wavesPhaseRange" class="prop-range" min="0" max="6.28" step="0.01" value="0" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Falloff">Falloff</span>
+            <input type="number" id="wavesFalloffRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.35" data-sync-range="wavesFalloffRange" />
+            <input type="range" id="wavesFalloffRange" class="prop-range" min="0" max="1" step="0.005" value="0.35" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="glass">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="glass">
+          <span class="prop-head-left">
+            <span>Glass</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="glassEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Mode</span>
+            <select id="glassModeSelect" class="prop-select"><option value="fluted" selected>Fluted Glass</option><option value="mosaic">Mosaic</option><option value="ripple">Ripple</option><option value="frosted">Frosted</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Amount">Amount</span>
+            <input type="number" id="glassAmountRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.55" data-sync-range="glassAmountRange" />
+            <input type="range" id="glassAmountRange" class="prop-range" min="0" max="1" step="0.005" value="0.55" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Strips">Strips</span>
+            <input type="number" id="glassStripsRangeNum" class="prop-num" min="4" max="80" step="1" value="24" data-sync-range="glassStripsRange" />
+            <input type="range" id="glassStripsRange" class="prop-range" min="4" max="80" step="1" value="24" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Shadows">Shadows</span>
+            <input type="number" id="glassShadowsRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.4" data-sync-range="glassShadowsRange" />
+            <input type="range" id="glassShadowsRange" class="prop-range" min="0" max="1" step="0.005" value="0.4" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Highlights">Highlights</span>
+            <input type="number" id="glassHighlightsRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.4" data-sync-range="glassHighlightsRange" />
+            <input type="range" id="glassHighlightsRange" class="prop-range" min="0" max="1" step="0.005" value="0.4" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="pixelate">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="pixelate">
+          <span class="prop-head-left">
+            <span>Pixelate</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="pixelateEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Block Size">Block Size</span>
+            <input type="number" id="pixelateSizeRangeNum" class="prop-num" min="12" max="200" step="1" value="64" data-sync-range="pixelateSizeRange" />
+            <input type="range" id="pixelateSizeRange" class="prop-range" min="12" max="200" step="1" value="64" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="dither">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="dither">
+          <span class="prop-head-left">
+            <span>Dither</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="ditherEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Algorithm</span>
+            <select id="ditherAlgoSelect" class="prop-select"><option value="bayer" selected>Bayer Ordered</option><option value="blue">Blue Noise</option><option value="white">White Noise</option><option value="floyd-steinberg">Floyd-Steinberg</option><option value="atkinson">Atkinson</option><option value="stucki">Stucki</option><option value="sierra">Sierra Lite</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Palette</span>
+            <select id="ditherPaletteSelect" class="prop-select"><option value="none" selected>Free Quantize</option><option value="vermilion-sc">SC Vermilion</option><option value="gameboy">GameBoy (4)</option><option value="cga">CGA (16)</option><option value="pico8">PICO-8 (16)</option><option value="c64">C64 (16)</option><option value="cyberpunk">Cyberpunk (6)</option><option value="risograph">Risograph (5)</option><option value="sepia">Sepia (6)</option><option value="newspaper">Newspaper (2)</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Matrix</span>
+            <select id="ditherMatrixSelect" class="prop-select"><option value="2">2×2</option><option value="4" selected>4×4</option><option value="8">8×8</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Quantize</span>
+            <select id="ditherQuantizeSelect" class="prop-select"><option value="rgb" selected>RGB</option><option value="luma">Luminance</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Levels">Levels</span>
+            <input type="number" id="ditherLevelsRangeNum" class="prop-num" min="2" max="16" step="1" value="4" data-sync-range="ditherLevelsRange" />
+            <input type="range" id="ditherLevelsRange" class="prop-range" min="2" max="16" step="1" value="4" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Pat. Size">Pat. Size</span>
+            <input type="number" id="ditherPatRangeNum" class="prop-num" min="1" max="8" step="1" value="2" data-sync-range="ditherPatRange" />
+            <input type="range" id="ditherPatRange" class="prop-range" min="1" max="8" step="1" value="2" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Strength">Strength</span>
+            <input type="number" id="ditherStrengthRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.85" data-sync-range="ditherStrengthRange" />
+            <input type="range" id="ditherStrengthRange" class="prop-range" min="0" max="1" step="0.01" value="0.85" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="halftone">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="halftone">
+          <span class="prop-head-left">
+            <span>Halftone</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="halftoneEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Style</span>
+            <select id="halftoneStyleSelect" class="prop-select"><option value="dots" selected>Dots</option><option value="rings">Rings</option><option value="squares">Squares</option><option value="triangles">Triangles</option><option value="rhombus">Rhombus</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Color</span>
+            <select id="halftoneColorSelect" class="prop-select"><option value="source" selected>Source</option><option value="mono">Monochrome</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Cell Size">Cell Size</span>
+            <input type="number" id="halftoneCellRangeNum" class="prop-num" min="6" max="42" step="1" value="16" data-sync-range="halftoneCellRange" />
+            <input type="range" id="halftoneCellRange" class="prop-range" min="6" max="42" step="1" value="16" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Dot Scale">Dot Scale</span>
+            <input type="number" id="halftoneDotRangeNum" class="prop-num" min="0.2" max="1.4" step="0.01" value="0.85" data-sync-range="halftoneDotRange" />
+            <input type="range" id="halftoneDotRange" class="prop-range" min="0.2" max="1.4" step="0.01" value="0.85" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Stagger</span>
+            <label class="switch"><input type="checkbox" id="halftoneStaggerCheck" checked /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Paper Color</span>
+            <input type="color" id="halftonePaperColor" class="prop-color-inline" value="#0a0c0e" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="plaid">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="plaid">
+          <span class="prop-head-left">
+            <span>Plaid</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="plaidEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Blend</span>
+            <select id="plaidBlendSelect" class="prop-select"><option value="screen" selected>Screen</option><option value="overlay">Overlay</option><option value="lighter">Add</option><option value="multiply">Multiply</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Color</span>
+            <select id="plaidColorSelect" class="prop-select"><option value="source" selected>Source</option><option value="mono">Monochrome</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Col Size">Col Size</span>
+            <input type="number" id="plaidColRangeNum" class="prop-num" min="12" max="120" step="1" value="44" data-sync-range="plaidColRange" />
+            <input type="range" id="plaidColRange" class="prop-range" min="12" max="120" step="1" value="44" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Row Size">Row Size</span>
+            <input type="number" id="plaidRowRangeNum" class="prop-num" min="12" max="120" step="1" value="44" data-sync-range="plaidRowRange" />
+            <input type="range" id="plaidRowRange" class="prop-range" min="12" max="120" step="1" value="44" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Band Width">Band Width</span>
+            <input type="number" id="plaidBandRangeNum" class="prop-num" min="0.1" max="1" step="0.01" value="0.45" data-sync-range="plaidBandRange" />
+            <input type="range" id="plaidBandRange" class="prop-range" min="0.1" max="1" step="0.01" value="0.45" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Angle">Angle</span>
+            <input type="number" id="plaidAngleRangeNum" class="prop-num" min="-90" max="90" step="1" value="0" data-sync-range="plaidAngleRange" />
+            <input type="range" id="plaidAngleRange" class="prop-range" min="-90" max="90" step="1" value="0" />
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="retro">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="retro">
+          <span class="prop-head-left">
+            <span>Retro / CRT</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+<div class="prop-subhead">CRT Monitor</div>
+          <div class="prop-row">
+            <span class="prop-label">Scanlines</span>
+            <label class="switch"><input type="checkbox" id="grScanlinesToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Opacity">Opacity</span>
+            <input type="number" id="grScanlinesOpacityRangeNum" class="prop-num" min="0" max="0.8" step="0.005" value="0.28" data-sync-range="grScanlinesOpacityRange" />
+            <input type="range" id="grScanlinesOpacityRange" class="prop-range" min="0" max="0.8" step="0.005" value="0.28" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Spacing">Spacing</span>
+            <input type="number" id="grScanlinesSpacingRangeNum" class="prop-num" min="2" max="10" step="1" value="4" data-sync-range="grScanlinesSpacingRange" />
+            <input type="range" id="grScanlinesSpacingRange" class="prop-range" min="2" max="10" step="1" value="4" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">CRT Curve</span>
+            <label class="switch"><input type="checkbox" id="grCrtCurveToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Curvature">Curvature</span>
+            <input type="number" id="grCrtCurveRangeNum" class="prop-num" min="0" max="0.6" step="0.005" value="0.18" data-sync-range="grCrtCurveRange" />
+            <input type="range" id="grCrtCurveRange" class="prop-range" min="0" max="0.6" step="0.005" value="0.18" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Phosphor</span>
+            <label class="switch"><input type="checkbox" id="grPhosphorToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Color</span>
+            <select id="grPhosphorColorSelect" class="prop-select"><option value="green" selected>Terminal Green</option><option value="amber">VT320 Amber</option><option value="cyan">CRT Cyan</option><option value="vermilion">SC Vermilion</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Strength">Strength</span>
+            <input type="number" id="grPhosphorStrengthRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.65" data-sync-range="grPhosphorStrengthRange" />
+            <input type="range" id="grPhosphorStrengthRange" class="prop-range" min="0" max="1" step="0.01" value="0.65" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Glitch</span>
+            <label class="switch"><input type="checkbox" id="grGlitchToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Amount">Amount</span>
+            <input type="number" id="grGlitchRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.35" data-sync-range="grGlitchRange" />
+            <input type="range" id="grGlitchRange" class="prop-range" min="0" max="1" step="0.01" value="0.35" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Vignette</span>
+            <label class="switch"><input type="checkbox" id="grVignetteToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Intensity">Intensity</span>
+            <input type="number" id="grVignetteRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.5" data-sync-range="grVignetteRange" />
+            <input type="range" id="grVignetteRange" class="prop-range" min="0" max="1" step="0.01" value="0.5" />
+          </div>
+<div class="prop-subhead">VHS Tape</div>
+          <div class="prop-row">
+            <span class="prop-label">Enable VHS</span>
+            <label class="switch"><input type="checkbox" id="grVhsToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Distortion">Distortion</span>
+            <input type="number" id="grVhsDistortionRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.45" data-sync-range="grVhsDistortionRange" />
+            <input type="range" id="grVhsDistortionRange" class="prop-range" min="0" max="1" step="0.01" value="0.45" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Color Bleed">Color Bleed</span>
+            <input type="number" id="grVhsBleedRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.5" data-sync-range="grVhsBleedRange" />
+            <input type="range" id="grVhsBleedRange" class="prop-range" min="0" max="1" step="0.01" value="0.5" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Noise">Noise</span>
+            <input type="number" id="grVhsNoiseRangeNum" class="prop-num" min="0" max="1" step="0.005" value="0.28" data-sync-range="grVhsNoiseRange" />
+            <input type="range" id="grVhsNoiseRange" class="prop-range" min="0" max="1" step="0.005" value="0.28" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Tracking">Tracking</span>
+            <input type="number" id="grVhsTrackingRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.25" data-sync-range="grVhsTrackingRange" />
+            <input type="range" id="grVhsTrackingRange" class="prop-range" min="0" max="1" step="0.01" value="0.25" />
+          </div>
+<div class="prop-subhead">Pixel Sort</div>
+          <div class="prop-row">
+            <span class="prop-label">Enable Sort</span>
+            <label class="switch"><input type="checkbox" id="grPixelSortToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Direction</span>
+            <select id="grPixelSortDirSelect" class="prop-select"><option value="horizontal" selected>Horizontal</option><option value="vertical">Vertical</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Threshold">Threshold</span>
+            <input type="number" id="grPixelSortThreshRangeNum" class="prop-num" min="0.05" max="0.9" step="0.005" value="0.35" data-sync-range="grPixelSortThreshRange" />
+            <input type="range" id="grPixelSortThreshRange" class="prop-range" min="0.05" max="0.9" step="0.005" value="0.35" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Strength">Strength</span>
+            <input type="number" id="grPixelSortStrengthRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.75" data-sync-range="grPixelSortStrengthRange" />
+            <input type="range" id="grPixelSortStrengthRange" class="prop-range" min="0" max="1" step="0.01" value="0.75" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Reverse</span>
+            <label class="switch"><input type="checkbox" id="grPixelSortReverseCheck" /><span class="switch-track"></span></label>
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="edge">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="edge">
+          <span class="prop-head-left">
+            <span>Edge / Ink</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+<div class="prop-subhead">Edge Detection</div>
+          <div class="prop-row">
+            <span class="prop-label">Enable Edge</span>
+            <label class="switch"><input type="checkbox" id="grEdgeToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Method</span>
+            <select id="grEdgeMethodSelect" class="prop-select"><option value="sobel" selected>Sobel</option><option value="prewitt">Prewitt</option><option value="laplacian">Laplacian</option></select>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Color</span>
+            <select id="grEdgeColorSelect" class="prop-select"><option value="source" selected>Source</option><option value="mono">Editorial White</option><option value="accent">SC Vermilion</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Threshold">Threshold</span>
+            <input type="number" id="grEdgeThreshRangeNum" class="prop-num" min="0.02" max="0.8" step="0.005" value="0.18" data-sync-range="grEdgeThreshRange" />
+            <input type="range" id="grEdgeThreshRange" class="prop-range" min="0.02" max="0.8" step="0.005" value="0.18" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Mix">Mix</span>
+            <input type="number" id="grEdgeMixRangeNum" class="prop-num" min="0" max="1" step="0.01" value="0.85" data-sync-range="grEdgeMixRange" />
+            <input type="range" id="grEdgeMixRange" class="prop-range" min="0" max="1" step="0.01" value="0.85" />
+          </div>
+<div class="prop-subhead">Contour</div>
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="grContourToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Fill</span>
+            <select id="grContourFillSelect" class="prop-select"><option value="bands" selected>Filled Bands</option><option value="lines">Lines Only</option></select>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Levels">Levels</span>
+            <input type="number" id="grContourLevelsRangeNum" class="prop-num" min="3" max="16" step="1" value="7" data-sync-range="grContourLevelsRange" />
+            <input type="range" id="grContourLevelsRange" class="prop-range" min="3" max="16" step="1" value="7" />
+          </div>
+<div class="prop-subhead">Crosshatch</div>
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="grCrosshatchToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Spacing">Spacing</span>
+            <input type="number" id="grCrosshatchSpacingRangeNum" class="prop-num" min="4" max="18" step="1" value="8" data-sync-range="grCrosshatchSpacingRange" />
+            <input type="range" id="grCrosshatchSpacingRange" class="prop-range" min="4" max="18" step="1" value="8" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Weight">Weight</span>
+            <input type="number" id="grCrosshatchWeightRangeNum" class="prop-num" min="0.5" max="2.5" step="0.02" value="1.1" data-sync-range="grCrosshatchWeightRange" />
+            <input type="range" id="grCrosshatchWeightRange" class="prop-range" min="0.5" max="2.5" step="0.02" value="1.1" />
+          </div>
+<div class="prop-subhead">Threshold / Duotone</div>
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="grThresholdToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Point">Point</span>
+            <input type="number" id="grThresholdPointRangeNum" class="prop-num" min="0.05" max="0.95" step="0.005" value="0.5" data-sync-range="grThresholdPointRange" />
+            <input type="range" id="grThresholdPointRange" class="prop-range" min="0.05" max="0.95" step="0.005" value="0.5" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">FG / BG</span>
+            <div style="display:flex;gap:6px;">
+              <input type="color" id="grThresholdFg" class="prop-color-inline" value="#E9E9E4" />
+              <input type="color" id="grThresholdBg" class="prop-color-inline" value="#0A0A0C" />
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="prop-accordion" data-prop="grain">
+        <button type="button" class="prop-accordion-head" data-acc-toggle="grain">
+          <span class="prop-head-left">
+            <span>Grain</span>
+            <span class="prop-active-dot" aria-hidden="true"></span>
+          </span>
+          <svg class="prop-chevron" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+        <div class="prop-accordion-body">
+          <div class="prop-row">
+            <span class="prop-label">Enable</span>
+            <label class="switch"><input type="checkbox" id="grainEnabledToggle" /><span class="switch-track"></span></label>
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Amount">Amount</span>
+            <input type="number" id="grainAmountRangeNum" class="prop-num" min="0" max="0.5" step="0.002" value="0.12" data-sync-range="grainAmountRange" />
+            <input type="range" id="grainAmountRange" class="prop-range" min="0" max="0.5" step="0.002" value="0.12" />
+          </div>
+          <div class="slider-row">
+            <span class="prop-label" title="Size">Size</span>
+            <input type="number" id="grainSizeRangeNum" class="prop-num" min="1" max="4" step="0.05" value="1.2" data-sync-range="grainSizeRange" />
+            <input type="range" id="grainSizeRange" class="prop-range" min="1" max="4" step="0.05" value="1.2" />
+          </div>
+        </div>
+      </section>
+      </div>
+    </aside>
+
+    <!-- 5. Slide-Over Export Drawer -->
+    <aside class="export-drawer" id="exportDrawer" aria-label="Export">
+      <div class="card-header">
+        <span class="card-title">Export</span>
+        <button type="button" class="icon-btn" id="btnCloseExport" title="Close Export">
+          <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>
+        </button>
+      </div>
+      <div class="export-scroll">
+        <!-- Aspect Ratio -->
+        <div class="export-box">
+          <div class="export-box-title">Aspect ratio</div>
+          <div class="ratio-grid-2">
+            <button type="button" class="ratio-btn active" data-export-aspect="source">Fill</button>
+            <button type="button" class="ratio-btn" data-export-aspect="1:1">Square</button>
+          </div>
+          <div class="export-sub-label">Landscape</div>
+          <div class="ratio-grid-3">
+            <button type="button" class="ratio-btn" data-export-aspect="6:5">6:5</button>
+            <button type="button" class="ratio-btn" data-export-aspect="5:4">5:4</button>
+            <button type="button" class="ratio-btn" data-export-aspect="4:3">4:3</button>
+            <button type="button" class="ratio-btn" data-export-aspect="3:2">3:2</button>
+            <button type="button" class="ratio-btn" data-export-aspect="16:9">16:9</button>
+            <button type="button" class="ratio-btn" data-export-aspect="2:1">2:1</button>
+          </div>
+          <div class="export-sub-label">Portrait</div>
+          <div class="ratio-grid-3">
+            <button type="button" class="ratio-btn" data-export-aspect="5:6">5:6</button>
+            <button type="button" class="ratio-btn" data-export-aspect="4:5">4:5</button>
+            <button type="button" class="ratio-btn" data-export-aspect="3:4">3:4</button>
+            <button type="button" class="ratio-btn" data-export-aspect="2:3">2:3</button>
+            <button type="button" class="ratio-btn" data-export-aspect="9:16">9:16</button>
+            <button type="button" class="ratio-btn" data-export-aspect="1:2">1:2</button>
+          </div>
+        </div>
+
+        <!-- Image Export -->
+        <div class="export-box">
+          <div class="export-box-title">Image export</div>
+          <select id="exportResSelect" class="prop-select full">
+            <option value="preview">Preview — 720p</option>
+            <option value="hd" selected>HD — 1280px</option>
+            <option value="fhd">Full HD — 1920px</option>
+            <option value="2k">2K — 2560px</option>
+          </select>
+          <button type="button" class="export-primary-btn" id="btnExportPng">Download PNG</button>
+          <div class="ratio-grid-2">
+            <button type="button" class="export-secondary-btn" id="btnExportSvg">Download SVG</button>
+            <button type="button" class="export-secondary-btn" id="btnCopyAscii">Copy ASCII</button>
+          </div>
+          <div class="ratio-grid-2">
+            <button type="button" class="export-secondary-btn" id="btnExportTxt">Download TXT</button>
+            <button type="button" class="export-secondary-btn" id="btnExportHtml">Standalone HTML</button>
+          </div>
+        </div>
+
+        <!-- Video / Loop Export -->
+        <div class="export-box">
+          <div class="export-box-title">Loop / Video export</div>
+          <div class="ratio-grid-2">
+            <select id="fpsSelect" class="prop-select full">
+              <option value="12">12 fps</option>
+              <option value="18">18 fps</option>
+              <option value="24" selected>24 fps</option>
+              <option value="30">30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+            <select id="exportDurationSelect" class="prop-select full">
+              <option value="4">4s loop</option>
+              <option value="6" selected>6s loop</option>
+              <option value="10">10s loop</option>
+            </select>
+          </div>
+          <button type="button" class="export-secondary-btn" id="btnExportWebm" style="width:100%;">Export Video (WebM)</button>
+        </div>
+
+        <!-- Preset JSON -->
+        <div class="export-box">
+          <div class="export-box-title">Preset JSON</div>
+          <div class="ratio-grid-2">
+            <button type="button" class="export-secondary-btn" id="btnCopyJson">Copy JSON</button>
+            <button type="button" class="export-secondary-btn" id="btnImportJson">Import JSON</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Save / Rename Modal -->
+  <div class="modal-backdrop hidden" id="workModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 class="modal-title" id="workModalTitle">Save creation</h3>
+      <input type="text" id="workTitleInput" class="modal-input" placeholder="Untitled look" />
       <div class="modal-actions">
-        <button id="btnModalCancel" class="btn btn-ghost" type="button">Annuler</button>
-        <button id="btnModalConfirm" class="btn btn-primary" type="button">Enregistrer</button>
+        <button type="button" class="pill-btn ghost" id="btnModalCancel">Cancel</button>
+        <button type="button" class="pill-btn" id="btnModalSaveCopy" style="display:none;">Save as copy</button>
+        <button type="button" class="pill-btn primary" id="btnModalConfirm">Save</button>
       </div>
     </div>
   </div>
 
-  <script src="gif-decoder.js"></script>
-  <script src="works-store.js"></script>
-  <script src="grainrad-effects.js"></script>
-  <script src="pryzm-engine.js"></script>
-  <script src="app.js"></script>
-
-  <footer class="site-footer">
-    <div class="site-footer-inner">
-      <span>SIMON256PX — ASCII ART</span>
-      <div class="site-footer-links">
-        <a href="https://simoncourtois.com" target="_blank" rel="noopener noreferrer">simoncourtois.com</a>
-        <span aria-hidden="true">·</span>
-        <a href="https://github.com/Simon256px/simon256px-ascii-art" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <span aria-hidden="true">·</span>
-        <a class="kofi-accent" href="https://ko-fi.com/simon256px" target="_blank" rel="noopener noreferrer">Soutenir sur Ko-fi ↗</a>
-      </div>
-    </div>
-  </footer>
+  <script src="./gif-decoder.js"></script>
+  <script src="./grainrad-effects.js"></script>
+  <script src="./pryzm-engine.js"></script>
+  <script src="./works-store.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>

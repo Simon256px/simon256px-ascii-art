@@ -1,17 +1,17 @@
 /**
- * ASCII & Pryzm Studio — Controller
- * Supports static images (.png, .jpg, .webp, .bmp, .avif, .svg), videos (.mp4, .webm, .mov),
- * animated GIFs (.gif), and Pryzm Gradient-only mode, powered by PryzmEngine (leo-code-art + Pryzm).
+ * Simon256px ASCII Art — Pryzm Studio UI/UX Controller
+ * Preserves 100% of PryzmEngine (leo-code-art + Pryzm + Grainrad),
+ * IndexedDB "My work" (WorksStore), localStorage auto-persistence,
+ * smooth sliders + boxed numeric inputs, and full export pipeline.
  */
 (() => {
   const engine = window.PryzmEngine.createEngine();
   const GRAD_PRESETS = window.PryzmEngine.GRADIENT_PRESETS;
 
   const DEFAULTS = {
-    // Stage
     aspect: "source",
 
-    // ASCII (leo-code-art default)
+    // ASCII
     asciiEnabled: true,
     palette: "leo-mint",
     asciiStyle: "characters",
@@ -30,7 +30,7 @@
     invert: false,
     pureBlack: false,
 
-    // Image / Media Layer (Pryzm)
+    // Image / Media
     mediaEnabled: true,
     imgFilter: "none",
     imgScale: 1.0,
@@ -42,7 +42,7 @@
     imgSaturation: 1.0,
     imgExposure: 0,
 
-    // Gradient Layer (Pryzm)
+    // Gradient
     gradEnabled: false,
     gradPreset: "leo-cyan",
     gradColor1: "#061116",
@@ -59,7 +59,7 @@
     gradCenterX: 0.5,
     gradCenterY: 0.5,
 
-    // Pattern Layer (Pryzm)
+    // Pattern
     patternEnabled: false,
     patternLayout: "bento",
     patternCols: 4,
@@ -74,7 +74,7 @@
     opticsSoftness: 0,
     opticsAberration: 0.35,
 
-    // Glass Distortion
+    // Glass
     glassEnabled: false,
     glassMode: "fluted",
     glassAmount: 0.55,
@@ -140,14 +140,12 @@
     // Grainrad additions
     customRamp: " .:-=+*#%@",
     ditherPalette: "none",
-
-    // Grainrad Preprocessing
     grColorMode: "color",
     grHue: 0,
     grGamma: 1.0,
     grSharpness: 0,
 
-    // Grainrad CRT / Post-Processing
+    // CRT / Post
     grScanlinesEnabled: false,
     grScanlinesOpacity: 0.28,
     grScanlinesSpacing: 4,
@@ -161,38 +159,38 @@
     grVignetteEnabled: false,
     grVignetteIntensity: 0.5,
 
-    // Grainrad VHS
+    // VHS
     grVhsEnabled: false,
     grVhsDistortion: 0.45,
     grVhsBleed: 0.5,
     grVhsNoise: 0.28,
     grVhsTracking: 0.25,
 
-    // Grainrad Pixel Sort
+    // Pixel Sort
     grPixelSortEnabled: false,
     grPixelSortDir: "horizontal",
     grPixelSortThreshold: 0.35,
     grPixelSortStrength: 0.75,
     grPixelSortReverse: false,
 
-    // Grainrad Edge Detection
+    // Edge Detection
     grEdgeEnabled: false,
     grEdgeMethod: "sobel",
     grEdgeColor: "source",
     grEdgeThreshold: 0.18,
     grEdgeMix: 0.85,
 
-    // Grainrad Contour
+    // Contour
     grContourEnabled: false,
     grContourFill: "bands",
     grContourLevels: 7,
 
-    // Grainrad Crosshatch
+    // Crosshatch
     grCrosshatchEnabled: false,
     grCrosshatchSpacing: 8,
     grCrosshatchWeight: 1.1,
 
-    // Grainrad Threshold / Duotone
+    // Threshold / Duotone
     grThresholdEnabled: false,
     grThresholdPoint: 0.5,
     grThresholdFg: "#E9E9E4",
@@ -204,7 +202,6 @@
   const redoStack = [];
   const MAX_HISTORY = 40;
 
-  // DOM references
   const $ = (id) => document.getElementById(id);
   const canvas = $("asciiCanvas");
   const ctx = canvas.getContext("2d");
@@ -212,6 +209,8 @@
   const emptyState = $("emptyState");
   const statusBadge = $("statusBadge");
   const fileInput = $("fileInput");
+  const importJsonInput = $("importJsonInput");
+  const mediaBar = $("mediaBar");
   const btnPlayPause = $("btnPlayPause");
   const playIcon = $("playIcon");
   const seekBar = $("seekBar");
@@ -219,17 +218,15 @@
   const gridDisplay = $("gridDisplay");
   const sourceInfo = $("sourceInfo");
   const btnAnimate = $("btnAnimate");
+  const btnSpeedCycle = $("btnSpeedCycle");
   const btnUndo = $("btnUndo");
   const btnRedo = $("btnRedo");
+  const exportDrawer = $("exportDrawer");
   const exportResSelect = $("exportResSelect");
-  const btnExportPng = $("btnExportPng");
-  const btnExportWebm = $("btnExportWebm");
-  const btnExportSvg = $("btnExportSvg");
-  const btnExportTxt = $("btnExportTxt");
-  const btnExportHtml = $("btnExportHtml");
+  const exportDurationSelect = $("exportDurationSelect");
 
-  // Media state ("video" | "gif" | "image" | "gradient")
-  let mediaType = null;
+  // Media state
+  let mediaType = null; // "video" | "gif" | "image" | "gradient"
   let videoEl = null;
   let imageEl = null;
   let mediaObjectUrl = null;
@@ -241,50 +238,47 @@
   let currentMediaBlob = null;
   let currentSamplePath = null;
 
-  // Saved Works ("Mes créations") & auto-persistence state
+  // Saved Works & persistence
   let activeWorkId = null;
   let activeWorkTitle = "";
   let activeWorkCreatedAt = null;
-  let currentView = "studio";
+  let currentView = "studio"; // "studio" | "inspiration" | "my-work"
   let galleryFilter = "all";
   let persistTimer = null;
   let suppressPersist = false;
+  let statusTimer = null;
 
-  const studioView = $("studioView");
-  const galleryView = $("galleryView");
-  const navStudio = $("navStudio");
-  const navGallery = $("navGallery");
-  const navWorksCount = $("navWorksCount");
-  const activeWorkBadge = $("activeWorkBadge");
-  const btnSaveWork = $("btnSaveWork");
-  const btnSaveAsNew = $("btnSaveAsNew");
-  const worksGrid = $("worksGrid");
-  const galleryEmpty = $("galleryEmpty");
-  const workModal = $("workModal");
-  const workModalKicker = $("workModalKicker");
-  const workModalTitle = $("workModalTitle");
-  const workModalInput = $("workModalInput");
-  const btnModalCancel = $("btnModalCancel");
-  const btnModalConfirm = $("btnModalConfirm");
+  // Playback / animation
+  let playing = false;
+  let animateEffects = false;
+  let animTimeSec = 0;
+  let lastLoopMs = performance.now();
+  let lastRenderMs = 0;
+  let lastAsciiLines = [];
+  let isRecording = false;
+  const SPEEDS = [0.5, 1.0, 1.5, 2.0];
 
-  function updateActiveWorkUI() {
-    if (!activeWorkBadge) return;
-    if (activeWorkId && activeWorkTitle) {
-      activeWorkBadge.textContent = activeWorkTitle;
-      activeWorkBadge.classList.add("is-saved");
-      if (btnSaveAsNew) btnSaveAsNew.hidden = false;
-    } else {
-      activeWorkBadge.textContent = mediaName ? "Brouillon · " + mediaName : "Brouillon";
-      activeWorkBadge.classList.remove("is-saved");
-      if (btnSaveAsNew) btnSaveAsNew.hidden = true;
+  // ============================================================
+  // Toast & Persistence
+  // ============================================================
+  function showStatus(msg, persist = false) {
+    if (!statusBadge) return;
+    statusBadge.textContent = msg;
+    statusBadge.classList.add("visible");
+    clearTimeout(statusTimer);
+    if (!persist) {
+      statusTimer = setTimeout(() => statusBadge.classList.remove("visible"), 2200);
     }
   }
 
   function flushPersistNow() {
     if (suppressPersist || !window.WorksStore) return;
-    let lastSource = null;
-    if (mediaType === "gradient") lastSource = { type: "gradient" };
-    else if (currentSamplePath) lastSource = { type: mediaType, path: currentSamplePath, name: mediaName };
+    const lastSource =
+      mediaType === "gradient"
+        ? { type: "gradient", name: "Gradient" }
+        : currentSamplePath
+          ? { type: mediaType, path: currentSamplePath, name: mediaName }
+          : null;
     window.WorksStore.savePersistedSession({
       state,
       activeWorkId,
@@ -296,38 +290,12 @@
   function schedulePersist() {
     if (suppressPersist) return;
     clearTimeout(persistTimer);
-    persistTimer = setTimeout(flushPersistNow, 150);
-  }
-  window.addEventListener("beforeunload", flushPersistNow);
-
-  let playing = false;
-  let animateEffects = false;
-  let animTimeSec = 0;
-  let lastRenderTime = 0;
-  let lastTickTime = 0;
-  let lastAsciiLines = [];
-  let isRecording = false;
-
-  const IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".avif", ".svg", ".jfif"];
-
-  function showStatus(msg, persist = false) {
-    statusBadge.textContent = msg;
-    statusBadge.hidden = false;
-    if (!persist) {
-      clearTimeout(showStatus._t);
-      showStatus._t = setTimeout(() => {
-        statusBadge.hidden = true;
-      }, 2600);
-    }
+    persistTimer = setTimeout(flushPersistNow, 250);
   }
 
-  function formatTime(sec) {
-    if (!Number.isFinite(sec) || sec < 0) return "00:00";
-    const m = Math.floor(sec / 60);
-    const s = Math.floor(sec % 60);
-    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-  }
-
+  // ============================================================
+  // Undo / Redo History
+  // ============================================================
   function pushHistory() {
     undoStack.push(JSON.stringify(state));
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
@@ -349,6 +317,7 @@
     renderFrame();
     updateHistoryButtons();
     schedulePersist();
+    showStatus("Undo");
   }
 
   function redo() {
@@ -360,15 +329,31 @@
     renderFrame();
     updateHistoryButtons();
     schedulePersist();
+    showStatus("Redo");
   }
 
+  // ============================================================
+  // Aspect Ratio & Canvas Dimensions
+  // ============================================================
+  const ASPECT_MAP = {
+    "1:1": 1,
+    "6:5": 6 / 5,
+    "5:4": 5 / 4,
+    "4:3": 4 / 3,
+    "3:2": 3 / 2,
+    "16:9": 16 / 9,
+    "2:1": 2 / 1,
+    "5:6": 5 / 6,
+    "4:5": 4 / 5,
+    "3:4": 3 / 4,
+    "2:3": 2 / 3,
+    "9:16": 9 / 16,
+    "1:2": 1 / 2,
+  };
+
   function getTargetAspect() {
-    if (state.aspect === "16:9") return 16 / 9;
-    if (state.aspect === "1:1") return 1;
-    if (state.aspect === "4:5") return 4 / 5;
-    if (state.aspect === "9:16") return 9 / 16;
-    if (state.aspect === "4:3") return 4 / 3;
-    return mediaWidth && mediaHeight ? mediaWidth / mediaHeight : 16 / 9;
+    if (state.aspect && ASPECT_MAP[state.aspect]) return ASPECT_MAP[state.aspect];
+    return mediaWidth && mediaHeight ? mediaWidth / mediaHeight : 16 / 10;
   }
 
   function computeCanvasSize(baseWidth) {
@@ -385,10 +370,39 @@
   }
 
   function updateCanvasDimensions() {
-    const baseW = Math.min(1400, Math.max(960, state.cols * 8));
+    const baseW = Math.min(1400, Math.max(960, Math.round((state.cols || 138) * 8)));
     const { w, h } = computeCanvasSize(baseW);
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
+    dropZone.classList.toggle("aspect-fill", state.aspect === "source");
+  }
+
+  function setAspect(aspectKey) {
+    pushHistory();
+    state.aspect = aspectKey;
+    syncAspectButtons();
+    updateCanvasDimensions();
+    renderFrame();
+    schedulePersist();
+  }
+
+  function syncAspectButtons() {
+    document.querySelectorAll("[data-aspect]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.aspect === state.aspect);
+    });
+    document.querySelectorAll("[data-export-aspect]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.exportAspect === state.aspect);
+    });
+  }
+
+  // ============================================================
+  // Rendering Loop & Transport
+  // ============================================================
+  function formatTime(sec) {
+    if (!Number.isFinite(sec) || sec < 0) return "00:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
   }
 
   function getCurrentSourceDrawable() {
@@ -411,96 +425,104 @@
     const src = getCurrentSourceDrawable();
     const info = engine.render(ctx, canvas.width, canvas.height, src, mediaWidth, mediaHeight, state, animTimeSec);
     lastAsciiLines = info.lines || [];
-    gridDisplay.textContent = state.asciiEnabled
-      ? info.cols + "×" + info.rows
-      : canvas.width + "×" + canvas.height + "px";
+    if (gridDisplay) {
+      gridDisplay.textContent = state.asciiEnabled
+        ? info.cols + "×" + info.rows
+        : canvas.width + "×" + canvas.height;
+    }
   }
 
   function updateTransportUI() {
     if (mediaType === "video" && videoEl && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
-      seekBar.value = Math.round((videoEl.currentTime / videoEl.duration) * 1000);
+      seekBar.value = String(Math.round((videoEl.currentTime / videoEl.duration) * 1000));
       timeDisplay.textContent = formatTime(videoEl.currentTime) + " / " + formatTime(videoEl.duration);
     } else if (mediaType === "gif" && gifData) {
-      const curSec = (gifElapsedMs % gifData.totalMs) / 1000;
-      const totSec = gifData.totalMs / 1000;
-      seekBar.value = Math.round((curSec / totSec) * 1000);
-      timeDisplay.textContent = formatTime(curSec) + " / " + formatTime(totSec);
-    } else if (mediaType === "image" || mediaType === "gradient") {
-      timeDisplay.textContent = animateEffects
-        ? "ANIM · " + animTimeSec.toFixed(1) + "s"
-        : (mediaType === "image" ? "IMAGE" : "DÉGRADÉ");
+      const t = gifElapsedMs % gifData.totalMs;
+      seekBar.value = String(Math.round((t / gifData.totalMs) * 1000));
+      timeDisplay.textContent = formatTime(t / 1000) + " / " + formatTime(gifData.totalMs / 1000);
+    } else if (mediaType === "image") {
+      seekBar.value = "0";
+      timeDisplay.textContent = mediaWidth + "×" + mediaHeight;
+    } else {
+      seekBar.value = "0";
+      timeDisplay.textContent = "Procedural";
     }
   }
 
-  function loop(now) {
-    requestAnimationFrame(loop);
-    if (!mediaType) return;
-    const shouldTick = playing || animateEffects;
-    if (!shouldTick) return;
-
-    const dtMs = lastTickTime ? Math.min(100, now - lastTickTime) : 16;
-    lastTickTime = now;
-
-    if (animateEffects || playing) {
-      animTimeSec += (dtMs / 1000) * state.speed;
-    }
-    if (playing && mediaType === "gif" && gifData) {
-      gifElapsedMs = (gifElapsedMs + dtMs * state.speed) % gifData.totalMs;
-    }
-
-    const frameInterval = 1000 / state.fps;
-    if (now - lastRenderTime >= frameInterval - 2) {
-      lastRenderTime = now;
-      renderFrame();
-      updateTransportUI();
-    }
+  function setPlayIcon(isPlaying) {
+    if (!playIcon) return;
+    playIcon.innerHTML = isPlaying
+      ? '<rect x="4" y="3.5" width="3" height="9" rx="0.6" fill="currentColor" stroke="none"/><rect x="9" y="3.5" width="3" height="9" rx="0.6" fill="currentColor" stroke="none"/>'
+      : '<path d="M5 3.5l7.5 4.5L5 12.5V3.5z"/>';
   }
 
   function setPlaying(shouldPlay) {
     playing = shouldPlay;
-    playIcon.textContent = (playing || animateEffects) ? "❚❚" : "▶";
+    setPlayIcon(playing);
     if (mediaType === "video" && videoEl) {
-      videoEl.playbackRate = state.speed;
-      if (playing) videoEl.play().catch(() => {});
-      else videoEl.pause();
-    }
-    if (playing) {
-      lastTickTime = performance.now();
-      lastRenderTime = 0;
+      if (playing) {
+        videoEl.playbackRate = state.speed;
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.pause();
+      }
     }
   }
 
   function setAnimateEffects(on) {
     animateEffects = on;
-    btnAnimate.classList.toggle("active", animateEffects);
-    btnAnimate.textContent = animateEffects ? "❚❚ Animation" : "✦ Animer";
-    playIcon.textContent = (playing || animateEffects) ? "❚❚" : "▶";
-    if (animateEffects) {
-      lastTickTime = performance.now();
-      lastRenderTime = 0;
+    btnAnimate.classList.toggle("active", on);
+    if (mediaType === "image" || mediaType === "gradient") {
+      setPlayIcon(on);
     }
+  }
+
+  function updateMediaBarVisibility() {
+    if (!mediaType || mediaType === "gradient") {
+      mediaBar.classList.add("hidden");
+      return;
+    }
+    mediaBar.classList.remove("hidden");
+    const isTimeline = mediaType === "video" || mediaType === "gif";
+    seekBar.style.display = isTimeline ? "" : "none";
+    btnPlayPause.style.display = isTimeline ? "" : "none";
+    sourceInfo.textContent = mediaName || "";
+  }
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dtMs = Math.min(100, now - lastLoopMs);
+    lastLoopMs = now;
+    if (!mediaType || isRecording) return;
+
+    const needsTick = (playing && (mediaType === "video" || mediaType === "gif")) || animateEffects;
+    if (!needsTick) return;
+
+    const interval = 1000 / Math.max(1, state.fps || 24);
+    if (now - lastRenderMs < interval) return;
+    lastRenderMs = now;
+
+    if (mediaType === "gif" && playing && gifData) {
+      gifElapsedMs += dtMs * state.speed;
+    }
+    if (animateEffects || playing) {
+      animTimeSec += (dtMs / 1000) * state.speed;
+    }
+    renderFrame();
     updateTransportUI();
   }
 
-  function enableControls(isTimelineMedia) {
-    emptyState.hidden = true;
-    btnPlayPause.disabled = false;
-    seekBar.disabled = !isTimelineMedia;
-    btnExportPng.disabled = false;
-    btnExportWebm.disabled = false;
-    btnExportSvg.disabled = false;
-    btnExportTxt.disabled = false;
-    btnExportHtml.disabled = false;
-  }
-
+  // ============================================================
+  // Media Loading
+  // ============================================================
   function cleanupMedia() {
-    setPlaying(false);
     if (videoEl) {
       videoEl.pause();
       videoEl.src = "";
       videoEl = null;
     }
     if (imageEl) {
+      imageEl.src = "";
       imageEl = null;
     }
     if (mediaObjectUrl) {
@@ -509,1241 +531,1961 @@
     }
     gifData = null;
     gifElapsedMs = 0;
-    mediaType = null;
     currentMediaBlob = null;
     currentSamplePath = null;
+    setPlaying(false);
   }
 
   async function loadImageFromUrl(url, name, isObjectUrl = false, blobOverride = null, keepState = false) {
     cleanupMedia();
-    showStatus("Chargement de l'image...", true);
     if (isObjectUrl) mediaObjectUrl = url;
+    else if (typeof url === "string" && url.startsWith("./samples/")) currentSamplePath = url;
+    if (blobOverride) currentMediaBlob = blobOverride;
+    mediaName = name || "image.png";
 
     const img = new Image();
     img.crossOrigin = "anonymous";
     await new Promise((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Impossible de lire cette image"));
+      img.onload = resolve;
+      img.onerror = () => reject(new Error("Could not load image"));
       img.src = url;
     });
 
     imageEl = img;
     mediaType = "image";
-    mediaName = name;
     mediaWidth = img.naturalWidth || 1280;
     mediaHeight = img.naturalHeight || 720;
-    if (blobOverride) {
-      currentMediaBlob = blobOverride;
-    } else if (!isObjectUrl) {
-      currentSamplePath = url;
-      fetch(url).then((r) => r.ok ? r.blob() : null).then((b) => { if (b && mediaName === name) currentMediaBlob = b; }).catch(() => {});
-    }
-    if (!keepState) state.mediaEnabled = true;
-    syncAllInputsFromState();
+    emptyState.classList.add("hidden");
 
+    if (!keepState) {
+      state.mediaEnabled = true;
+      syncAllInputsFromState();
+    }
     updateCanvasDimensions();
-    enableControls(false);
-    sourceInfo.textContent = name + " · Image " + mediaWidth + "×" + mediaHeight;
-    showStatus("Image prête · " + name);
-    updateActiveWorkUI();
-    renderFrame();
+    updateMediaBarVisibility();
     updateTransportUI();
+    renderFrame();
     schedulePersist();
   }
 
   async function loadVideoFromUrl(url, name, isObjectUrl = false, blobOverride = null, keepState = false) {
     cleanupMedia();
-    showStatus("Chargement de la vidéo...", true);
     if (isObjectUrl) mediaObjectUrl = url;
+    else if (typeof url === "string" && url.startsWith("./samples/")) currentSamplePath = url;
+    if (blobOverride) currentMediaBlob = blobOverride;
+    mediaName = name || "video.mp4";
 
     const v = document.createElement("video");
     v.crossOrigin = "anonymous";
-    v.muted = true;
     v.loop = true;
+    v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
     v.src = url;
 
     await new Promise((resolve, reject) => {
-      v.onloadeddata = () => resolve();
-      v.onerror = () => reject(new Error("Impossible de lire cette vidéo"));
+      v.onloadeddata = resolve;
+      v.onerror = () => reject(new Error("Could not load video"));
     });
 
     videoEl = v;
     mediaType = "video";
-    mediaName = name;
-    mediaWidth = v.videoWidth;
-    mediaHeight = v.videoHeight;
-    if (blobOverride) {
-      currentMediaBlob = blobOverride;
-    } else if (!isObjectUrl) {
-      currentSamplePath = url;
-      fetch(url).then((r) => r.ok ? r.blob() : null).then((b) => { if (b && mediaName === name) currentMediaBlob = b; }).catch(() => {});
-    }
-    if (!keepState) state.mediaEnabled = true;
-    syncAllInputsFromState();
+    mediaWidth = v.videoWidth || 1280;
+    mediaHeight = v.videoHeight || 720;
+    emptyState.classList.add("hidden");
 
+    if (!keepState) {
+      state.mediaEnabled = true;
+      syncAllInputsFromState();
+    }
     updateCanvasDimensions();
-    enableControls(true);
-    sourceInfo.textContent = name + " · Vidéo " + mediaWidth + "×" + mediaHeight + " · " + v.duration.toFixed(1) + "s";
-    showStatus("Vidéo prête · " + name);
-    updateActiveWorkUI();
-    renderFrame();
+    updateMediaBarVisibility();
     setPlaying(true);
+    renderFrame();
+    updateTransportUI();
     schedulePersist();
   }
 
   async function loadGifFromBuffer(buffer, name, blobOverride = null, keepState = false) {
     cleanupMedia();
-    showStatus("Décodage du GIF...", true);
-
-    const decoded = await window.decodeGif(buffer);
-    if (!decoded.frames || decoded.frames.length === 0) {
-      throw new Error("Aucune image trouvée dans ce GIF");
-    }
-
-    const totalMs = decoded.frames.reduce((acc, f) => acc + f.delayMs, 0);
-    gifData = { ...decoded, totalMs };
-    gifElapsedMs = 0;
-    mediaType = "gif";
-    mediaName = name;
-    mediaWidth = decoded.width;
-    mediaHeight = decoded.height;
     currentMediaBlob = blobOverride || new Blob([buffer], { type: "image/gif" });
-    if (!keepState) state.mediaEnabled = true;
-    syncAllInputsFromState();
+    mediaName = name || "animation.gif";
+    gifData = await window.decodeGif(buffer);
+    mediaType = "gif";
+    mediaWidth = gifData.width || 640;
+    mediaHeight = gifData.height || 640;
+    emptyState.classList.add("hidden");
 
+    if (!keepState) {
+      state.mediaEnabled = true;
+      syncAllInputsFromState();
+    }
     updateCanvasDimensions();
-    enableControls(true);
-    sourceInfo.textContent = name + " · GIF " + mediaWidth + "×" + mediaHeight + " · " + decoded.frames.length + " frames";
-    showStatus("GIF chargé (" + decoded.frames.length + " frames)");
-    updateActiveWorkUI();
-    renderFrame();
+    updateMediaBarVisibility();
     setPlaying(true);
+    renderFrame();
+    updateTransportUI();
     schedulePersist();
   }
 
   function startGradientMode(keepState = false) {
     cleanupMedia();
     mediaType = "gradient";
-    mediaName = "pryzm-gradient";
+    mediaName = "Gradient";
     mediaWidth = 1280;
-    mediaHeight = 720;
+    mediaHeight = 800;
+    emptyState.classList.add("hidden");
     if (!keepState) {
       state.gradEnabled = true;
-      state.mediaEnabled = false;
       state.gradOpacity = 1.0;
+      state.mediaEnabled = false;
+      syncAllInputsFromState();
     }
-    syncAllInputsFromState();
     updateCanvasDimensions();
-    enableControls(false);
-    sourceInfo.textContent = "Mode Dégradé · " + canvas.width + "×" + canvas.height;
-    showStatus("Mode Dégradé actif");
-    updateActiveWorkUI();
-    setAnimateEffects(true);
+    updateMediaBarVisibility();
+    updateTransportUI();
     renderFrame();
     schedulePersist();
   }
 
   async function handleFile(file) {
     if (!file) return;
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
     try {
-      activeWorkId = null;
-      activeWorkTitle = "";
-      activeWorkCreatedAt = null;
-      const lower = file.name.toLowerCase();
-      if (file.type === "image/gif" || lower.endsWith(".gif")) {
+      if (ext === "gif" || file.type === "image/gif") {
         const buf = await file.arrayBuffer();
         await loadGifFromBuffer(buf, file.name, file);
-      } else if (file.type.startsWith("image/") || IMAGE_EXTS.some((ext) => lower.endsWith(ext))) {
+      } else if (file.type.startsWith("video/") || ["mp4", "webm", "mov", "m4v", "ogv"].includes(ext)) {
+        const url = URL.createObjectURL(file);
+        await loadVideoFromUrl(url, file.name, true, file);
+      } else if (file.type.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "bmp", "avif", "svg"].includes(ext)) {
         const url = URL.createObjectURL(file);
         await loadImageFromUrl(url, file.name, true, file);
       } else {
-        const url = URL.createObjectURL(file);
-        await loadVideoFromUrl(url, file.name, true, file);
+        showStatus("Unsupported file type");
+        return;
       }
+      setView("studio");
+      showStatus("Loaded " + file.name);
     } catch (err) {
-      showStatus("Erreur : " + err.message, true);
-      console.error(err);
+      showStatus("Error: " + (err.message || err));
     }
   }
 
-  // Export helpers
+  // ============================================================
+  // Effects Panel Swatch Definitions (4-Column Visual Grids)
+  // ============================================================
+  const EFFECTS_SECTIONS = [
+    {
+      title: "Gradients",
+      prop: "gradient",
+      items: [
+        {
+          id: "grad-noir",
+          label: "Noir Mono",
+          bg: "linear-gradient(135deg, #050506 0%, #2a2a30 50%, #f4f4f6 100%)",
+          isActive: () => state.gradEnabled && state.gradColor1 === "#050506" && state.gradColor4 === "#f4f4f6",
+          apply: () => applyGradSwatch("#050506", "#2a2a30", "#8e8e98", "#f4f4f6", "linear", 135),
+        },
+        {
+          id: "grad-vermilion",
+          label: "SC Vermilion",
+          bg: "radial-gradient(circle at 50% 50%, #e8532f 0%, #8e2814 48%, #0a0a0c 90%)",
+          isActive: () => state.gradEnabled && state.gradColor3 === "#d84122",
+          apply: () => applyGradSwatch("#0a0a0c", "#3a140c", "#d84122", "#f08a6c", "radial", 45),
+        },
+        {
+          id: "grad-aurora",
+          label: "Aurora Neon",
+          bg: "linear-gradient(135deg, #0c0724 0%, #6c3ce9 40%, #00d4ff 75%, #ff6bd6 100%)",
+          isActive: () => state.gradEnabled && state.gradPreset === "iridescent",
+          apply: () => applyGradPresetSwatch("iridescent", "warped"),
+        },
+        {
+          id: "grad-sunset",
+          label: "Coral Sunset",
+          bg: "linear-gradient(135deg, #1a0a1e 0%, #8f1d4c 42%, #e85d04 75%, #ffdd88 100%)",
+          isActive: () => state.gradEnabled && state.gradPreset === "sunset",
+          apply: () => applyGradPresetSwatch("sunset", "warped"),
+        },
+        {
+          id: "grad-leo",
+          label: "Leo Cyan",
+          bg: "linear-gradient(135deg, #061116 0%, #0d3b46 40%, #23a89a 78%, #b8fff1 100%)",
+          isActive: () => state.gradEnabled && state.gradPreset === "leo-cyan",
+          apply: () => applyGradPresetSwatch("leo-cyan", "warped"),
+        },
+        {
+          id: "grad-forest",
+          label: "Emerald Forest",
+          bg: "linear-gradient(135deg, #071410 0%, #133c2e 45%, #2d8a64 80%, #b4f8c8 100%)",
+          isActive: () => state.gradEnabled && state.gradPreset === "forest",
+          apply: () => applyGradPresetSwatch("forest", "mesh"),
+        },
+        {
+          id: "grad-graphite",
+          label: "Graphite",
+          bg: "linear-gradient(135deg, #0b0c0e 0%, #20232a 45%, #4b5263 80%, #c8d0dc 100%)",
+          isActive: () => state.gradEnabled && state.gradPreset === "graphite",
+          apply: () => applyGradPresetSwatch("graphite", "linear"),
+        },
+        {
+          id: "grad-off",
+          label: "Gradient Off",
+          bg: "#111114",
+          glyph: "OFF",
+          glyphColor: "#666670",
+          isActive: () => !state.gradEnabled,
+          apply: () => { state.gradEnabled = false; },
+        },
+      ],
+    },
+    {
+      title: "ASCII",
+      prop: "ascii",
+      items: [
+        {
+          id: "ascii-mint",
+          label: "Hero Cyan (Leo Mint)",
+          bg: "radial-gradient(circle at 30% 30%, #1a5b58, #070b0d)",
+          glyph: "@#\n=:",
+          glyphColor: "#7fffe4",
+          isActive: () => state.asciiEnabled && state.palette === "leo-mint" && state.ramp === "leo-hero",
+          apply: () => applyAsciiSwatch("leo-mint", "leo-hero", "characters"),
+        },
+        {
+          id: "ascii-vermilion",
+          label: "SC Vermilion",
+          bg: "radial-gradient(circle at 30% 30%, #681c0f, #0a0a0c)",
+          glyph: "@#\n+.",
+          glyphColor: "#e8532f",
+          isActive: () => state.asciiEnabled && state.palette === "vermilion-sc",
+          apply: () => applyAsciiSwatch("vermilion-sc", "leo-hero", "characters"),
+        },
+        {
+          id: "ascii-matrix",
+          label: "Matrix Katakana",
+          bg: "#041208",
+          glyph: "ｦｧ\n01",
+          glyphColor: "#33ff66",
+          isActive: () => state.asciiEnabled && state.ramp === "matrix",
+          apply: () => applyAsciiSwatch("gameboy", "matrix", "characters"),
+        },
+        {
+          id: "ascii-braille",
+          label: "Braille Dots",
+          bg: "#0d0d10",
+          glyph: "⣿⣷\n⣤⣀",
+          glyphColor: "#e4e4e7",
+          isActive: () => state.asciiEnabled && state.ramp === "braille",
+          apply: () => applyAsciiSwatch("mono-white", "braille", "characters"),
+        },
+        {
+          id: "ascii-rgb",
+          label: "Original RGB",
+          bg: "linear-gradient(135deg, #ff3366, #33ccff, #ffcc33)",
+          glyph: "RG\nB@",
+          glyphColor: "#ffffff",
+          isActive: () => state.asciiEnabled && state.palette === "original-rgb",
+          apply: () => applyAsciiSwatch("original-rgb", "leo-hero", "characters"),
+        },
+        {
+          id: "ascii-mono",
+          label: "Classic Mono",
+          bg: "#0c0c0e",
+          glyph: "#*\n:.",
+          glyphColor: "#f4f4f6",
+          isActive: () => state.asciiEnabled && state.palette === "mono-white" && state.ramp !== "braille",
+          apply: () => applyAsciiSwatch("mono-white", "standard", "characters"),
+        },
+        {
+          id: "ascii-gameboy",
+          label: "GameBoy DMG",
+          bg: "#0f380f",
+          glyph: "▓▒\n░ ",
+          glyphColor: "#9bbc0f",
+          isActive: () => state.asciiEnabled && state.palette === "gameboy" && state.ramp !== "matrix",
+          apply: () => applyAsciiSwatch("gameboy", "blocks", "characters"),
+        },
+        {
+          id: "ascii-cga",
+          label: "CGA 16",
+          bg: "linear-gradient(135deg, #0000aa, #aa00aa, #00aaaa)",
+          glyph: "CG\nA#",
+          glyphColor: "#55ffff",
+          isActive: () => state.asciiEnabled && state.palette === "cga",
+          apply: () => applyAsciiSwatch("cga", "standard", "characters"),
+        },
+        {
+          id: "ascii-pico8",
+          label: "PICO-8",
+          bg: "linear-gradient(135deg, #1d2b53, #ff004d, #ffec27)",
+          glyph: "P8\n*+",
+          glyphColor: "#fff1e8",
+          isActive: () => state.asciiEnabled && state.palette === "pico8",
+          apply: () => applyAsciiSwatch("pico8", "standard", "characters"),
+        },
+        {
+          id: "ascii-c64",
+          label: "Commodore 64",
+          bg: "#352879",
+          glyph: "64\n▒▓",
+          glyphColor: "#70a4b2",
+          isActive: () => state.asciiEnabled && state.palette === "c64",
+          apply: () => applyAsciiSwatch("c64", "blocks", "characters"),
+        },
+        {
+          id: "ascii-cyberpunk",
+          label: "Cyberpunk Neon",
+          bg: "linear-gradient(135deg, #0d0221, #ff2a6d, #05d9e8)",
+          glyph: "X8\n0@",
+          glyphColor: "#d1f7ff",
+          isActive: () => state.asciiEnabled && state.palette === "cyberpunk",
+          apply: () => applyAsciiSwatch("cyberpunk", "leo-hero", "characters"),
+        },
+        {
+          id: "ascii-riso",
+          label: "Risograph",
+          bg: "linear-gradient(135deg, #0d1b2a, #ff48b0, #ffe800)",
+          glyph: "RI\nSO",
+          glyphColor: "#f7f3e9",
+          isActive: () => state.asciiEnabled && state.palette === "risograph",
+          apply: () => applyAsciiSwatch("risograph", "standard", "characters"),
+        },
+        {
+          id: "ascii-sepia",
+          label: "Sepia Vintage",
+          bg: "linear-gradient(135deg, #261608, #8b6914, #efdcc3)",
+          glyph: "SE\nPI",
+          glyphColor: "#fff8dc",
+          isActive: () => state.asciiEnabled && state.palette === "sepia",
+          apply: () => applyAsciiSwatch("sepia", "standard", "characters"),
+        },
+        {
+          id: "ascii-news",
+          label: "Newspaper",
+          bg: "#e8e4da",
+          glyph: "NP\n#:",
+          glyphColor: "#141414",
+          isActive: () => state.asciiEnabled && state.palette === "newspaper",
+          apply: () => applyAsciiSwatch("newspaper", "standard", "characters"),
+        },
+        {
+          id: "ascii-blocks",
+          label: "ASCII Blocks",
+          bg: "#121216",
+          glyph: "██\n▓▓",
+          glyphColor: "#d4d4d8",
+          isActive: () => state.asciiEnabled && state.asciiStyle === "blocks",
+          apply: () => applyAsciiSwatch(state.palette, state.ramp, "blocks"),
+        },
+        {
+          id: "ascii-off",
+          label: "ASCII Off (Raw Visual)",
+          bg: "#111114",
+          glyph: "OFF",
+          glyphColor: "#666670",
+          isActive: () => !state.asciiEnabled,
+          apply: () => { state.asciiEnabled = false; },
+        },
+      ],
+    },
+    {
+      title: "Patterns",
+      prop: "pattern",
+      items: [
+        {
+          id: "pat-bento",
+          label: "Bento Grid",
+          bg: "repeating-linear-gradient(90deg,#25252d 0 14px,#0b0b0d 14px 17px),repeating-linear-gradient(0deg,#25252d 0 14px,#0b0b0d 14px 17px)",
+          glyph: "▦",
+          glyphColor: "#e4e4e7",
+          isActive: () => state.patternEnabled && state.patternLayout === "bento",
+          apply: () => toggleMode("patternEnabled", "patternLayout", "bento"),
+        },
+        {
+          id: "pat-rounded",
+          label: "Rounded Grid",
+          bg: "#16161c",
+          glyph: "⊞",
+          glyphColor: "#c4b5fd",
+          isActive: () => state.patternEnabled && state.patternLayout === "rounded",
+          apply: () => toggleMode("patternEnabled", "patternLayout", "rounded"),
+        },
+        {
+          id: "pat-mosaic",
+          label: "Mosaic",
+          bg: "#16161c",
+          glyph: "❖",
+          glyphColor: "#67e8f9",
+          isActive: () => state.patternEnabled && state.patternLayout === "mosaic",
+          apply: () => toggleMode("patternEnabled", "patternLayout", "mosaic"),
+        },
+        {
+          id: "pat-circle",
+          label: "Circle Grid",
+          bg: "#16161c",
+          glyph: "◎",
+          glyphColor: "#fda4af",
+          isActive: () => state.patternEnabled && state.patternLayout === "circle",
+          apply: () => toggleMode("patternEnabled", "patternLayout", "circle"),
+        },
+      ],
+    },
+    {
+      title: "Light",
+      prop: "light",
+      items: [
+        {
+          id: "light-glow",
+          label: "Soft Glow",
+          bg: "radial-gradient(circle at 35% 35%, rgba(255,255,255,0.85), rgba(99,102,241,0.35) 55%, #0b0b0d 90%)",
+          isActive: () => state.lightEnabled && state.lightMode === "glow",
+          apply: () => toggleMode("lightEnabled", "lightMode", "glow"),
+        },
+        {
+          id: "light-rays",
+          label: "Light Rays",
+          bg: "conic-gradient(from 210deg at 30% 30%, #0b0b0d, #38bdf8, #0b0b0d, #a855f7, #0b0b0d)",
+          isActive: () => state.lightEnabled && state.lightMode === "rays",
+          apply: () => toggleMode("lightEnabled", "lightMode", "rays"),
+        },
+        {
+          id: "light-irid",
+          label: "Iridescence",
+          bg: "linear-gradient(135deg, #06b6d4, #a855f7, #ec4899, #fde047)",
+          isActive: () => state.lightEnabled && state.lightMode === "iridescence",
+          apply: () => toggleMode("lightEnabled", "lightMode", "iridescence"),
+        },
+        {
+          id: "light-caustics",
+          label: "Caustics",
+          bg: "radial-gradient(circle at 60% 40%, #67e8f9, #1e3a8a 55%, #09090b 90%)",
+          isActive: () => state.lightEnabled && state.lightMode === "caustics",
+          apply: () => toggleMode("lightEnabled", "lightMode", "caustics"),
+        },
+      ],
+    },
+    {
+      title: "Glass",
+      prop: "glass",
+      items: [
+        {
+          id: "glass-fluted",
+          label: "Fluted Glass",
+          bg: "repeating-linear-gradient(90deg, #e4e4e7 0px, #52525b 3px, #18181b 5px)",
+          isActive: () => state.glassEnabled && state.glassMode === "fluted",
+          apply: () => toggleMode("glassEnabled", "glassMode", "fluted"),
+        },
+        {
+          id: "glass-mosaic",
+          label: "Mosaic Glass",
+          bg: "repeating-conic-gradient(#3f3f46 0% 25%, #18181b 0% 50%) 50% / 10px 10px",
+          isActive: () => state.glassEnabled && state.glassMode === "mosaic",
+          apply: () => toggleMode("glassEnabled", "glassMode", "mosaic"),
+        },
+        {
+          id: "glass-ripple",
+          label: "Ripple Glass",
+          bg: "repeating-radial-gradient(circle at 50% 50%, #71717a 0px, #18181b 4px, #3f3f46 7px)",
+          isActive: () => state.glassEnabled && state.glassMode === "ripple",
+          apply: () => toggleMode("glassEnabled", "glassMode", "ripple"),
+        },
+        {
+          id: "glass-frosted",
+          label: "Frosted Glass",
+          bg: "linear-gradient(135deg, rgba(255,255,255,0.45), rgba(255,255,255,0.08))",
+          isActive: () => state.glassEnabled && state.glassMode === "frosted",
+          apply: () => toggleMode("glassEnabled", "glassMode", "frosted"),
+        },
+      ],
+    },
+    {
+      title: "Optics",
+      prop: "optics",
+      items: [
+        {
+          id: "opt-aberr",
+          label: "Chromatic Aberration",
+          bg: "linear-gradient(90deg, #ef4444 0%, #22c55e 50%, #3b82f6 100%)",
+          isActive: () => state.opticsEnabled && state.opticsAberration > 0.1,
+          apply: () => {
+            const on = !(state.opticsEnabled && state.opticsAberration > 0.1);
+            state.opticsEnabled = on;
+            if (on) { state.opticsAberration = 0.45; state.opticsSoftness = 0.12; }
+          },
+        },
+        {
+          id: "opt-soft",
+          label: "Soft Optics",
+          bg: "radial-gradient(circle, #a78bfa, #312e81 70%, #09090b)",
+          isActive: () => state.opticsEnabled && state.opticsSoftness > 0.3,
+          apply: () => {
+            const on = !(state.opticsEnabled && state.opticsSoftness > 0.3);
+            state.opticsEnabled = on;
+            if (on) { state.opticsSoftness = 0.55; state.opticsAberration = 0.15; }
+          },
+        },
+      ],
+    },
+    {
+      title: "Waves",
+      prop: "waves",
+      items: [
+        {
+          id: "wave-ripple",
+          label: "Ripple Waves",
+          bg: "repeating-radial-gradient(circle at 50% 50%, #06b6d4 0 2px, #0b0b0d 2px 6px)",
+          isActive: () => state.wavesEnabled && state.wavesDisplace <= 0.6,
+          apply: () => {
+            const on = !state.wavesEnabled;
+            state.wavesEnabled = on;
+            if (on) { state.wavesDisplace = 0.45; state.wavesFrequency = 0.42; }
+          },
+        },
+        {
+          id: "wave-deep",
+          label: "Deep Warp Waves",
+          bg: "repeating-radial-gradient(circle at 30% 70%, #a855f7 0 3px, #0b0b0d 3px 8px)",
+          isActive: () => state.wavesEnabled && state.wavesDisplace > 0.6,
+          apply: () => {
+            const on = !(state.wavesEnabled && state.wavesDisplace > 0.6);
+            state.wavesEnabled = on;
+            if (on) { state.wavesDisplace = 0.8; state.wavesFrequency = 0.65; }
+          },
+        },
+      ],
+    },
+    {
+      title: "Pixelate",
+      prop: "pixelate",
+      items: [
+        {
+          id: "pix-coarse",
+          label: "Coarse Pixelate",
+          bg: "repeating-conic-gradient(#52525b 0% 25%, #27272a 0% 50%) 0 0 / 12px 12px",
+          isActive: () => state.pixelateEnabled && state.pixelateSize <= 56,
+          apply: () => {
+            const on = !(state.pixelateEnabled && state.pixelateSize <= 56);
+            state.pixelateEnabled = on;
+            if (on) state.pixelateSize = 42;
+          },
+        },
+        {
+          id: "pix-fine",
+          label: "Fine Pixelate",
+          bg: "repeating-conic-gradient(#71717a 0% 25%, #18181b 0% 50%) 0 0 / 6px 6px",
+          isActive: () => state.pixelateEnabled && state.pixelateSize > 56,
+          apply: () => {
+            const on = !(state.pixelateEnabled && state.pixelateSize > 56);
+            state.pixelateEnabled = on;
+            if (on) state.pixelateSize = 96;
+          },
+        },
+      ],
+    },
+    {
+      title: "Dither",
+      prop: "dither",
+      items: [
+        {
+          id: "dith-bayer",
+          label: "Bayer Ordered",
+          bg: "repeating-conic-gradient(#d4d4d8 0% 25%, #18181b 0% 50%) 0 0 / 4px 4px",
+          isActive: () => state.ditherEnabled && state.ditherAlgo === "bayer",
+          apply: () => toggleMode("ditherEnabled", "ditherAlgo", "bayer"),
+        },
+        {
+          id: "dith-fs",
+          label: "Floyd-Steinberg",
+          bg: "radial-gradient(circle, #e4e4e7 1px, #121216 1px) 0 0 / 4px 4px",
+          isActive: () => state.ditherEnabled && state.ditherAlgo === "floyd-steinberg",
+          apply: () => toggleMode("ditherEnabled", "ditherAlgo", "floyd-steinberg"),
+        },
+        {
+          id: "dith-atk",
+          label: "Atkinson (Mac)",
+          bg: "radial-gradient(circle, #9bbc0f 1px, #0f380f 1px) 0 0 / 4px 4px",
+          isActive: () => state.ditherEnabled && state.ditherAlgo === "atkinson",
+          apply: () => toggleMode("ditherEnabled", "ditherAlgo", "atkinson"),
+        },
+        {
+          id: "dith-blue",
+          label: "Blue Noise",
+          bg: "radial-gradient(circle, #38bdf8 1px, #0c1220 1px) 0 0 / 5px 5px",
+          isActive: () => state.ditherEnabled && state.ditherAlgo === "blue",
+          apply: () => toggleMode("ditherEnabled", "ditherAlgo", "blue"),
+        },
+      ],
+    },
+    {
+      title: "Halftone",
+      prop: "halftone",
+      items: [
+        {
+          id: "ht-dots",
+          label: "Halftone Dots",
+          bg: "radial-gradient(circle, #f4f4f6 2.5px, #121216 2.6px) 0 0 / 8px 8px",
+          isActive: () => state.halftoneEnabled && state.halftoneStyle === "dots",
+          apply: () => toggleMode("halftoneEnabled", "halftoneStyle", "dots"),
+        },
+        {
+          id: "ht-rings",
+          label: "Halftone Rings",
+          bg: "radial-gradient(circle, transparent 1.5px, #d4d4d8 2px, transparent 3px) 0 0 / 9px 9px",
+          isActive: () => state.halftoneEnabled && state.halftoneStyle === "rings",
+          apply: () => toggleMode("halftoneEnabled", "halftoneStyle", "rings"),
+        },
+        {
+          id: "ht-squares",
+          label: "Halftone Squares",
+          bg: "repeating-conic-gradient(#a1a1aa 0% 25%, #121216 0% 50%) 0 0 / 8px 8px",
+          isActive: () => state.halftoneEnabled && state.halftoneStyle === "squares",
+          apply: () => toggleMode("halftoneEnabled", "halftoneStyle", "squares"),
+        },
+        {
+          id: "ht-rhombus",
+          label: "Halftone Rhombus",
+          bg: "linear-gradient(45deg, #52525b 25%, transparent 25%), linear-gradient(-45deg, #52525b 25%, transparent 25%)",
+          isActive: () => state.halftoneEnabled && state.halftoneStyle === "rhombus",
+          apply: () => toggleMode("halftoneEnabled", "halftoneStyle", "rhombus"),
+        },
+      ],
+    },
+    {
+      title: "Plaid",
+      prop: "plaid",
+      items: [
+        {
+          id: "plaid-screen",
+          label: "Plaid Screen",
+          bg: "repeating-linear-gradient(90deg, rgba(216,65,34,0.5) 0 4px, transparent 4px 10px), repeating-linear-gradient(0deg, rgba(56,189,248,0.5) 0 4px, #0b0b0d 4px 10px)",
+          isActive: () => state.plaidEnabled && state.plaidBlend === "screen",
+          apply: () => toggleMode("plaidEnabled", "plaidBlend", "screen"),
+        },
+        {
+          id: "plaid-overlay",
+          label: "Plaid Overlay",
+          bg: "repeating-linear-gradient(90deg, rgba(255,255,255,0.35) 0 3px, transparent 3px 9px), repeating-linear-gradient(0deg, rgba(168,85,247,0.5) 0 3px, #0b0b0d 3px 9px)",
+          isActive: () => state.plaidEnabled && state.plaidBlend === "overlay",
+          apply: () => toggleMode("plaidEnabled", "plaidBlend", "overlay"),
+        },
+      ],
+    },
+    {
+      title: "Retro / CRT",
+      prop: "retro",
+      items: [
+        {
+          id: "retro-crt",
+          label: "VT320 CRT",
+          bg: "repeating-linear-gradient(0deg, #ffb020 0 1px, #120c04 1px 4px)",
+          glyph: "CRT",
+          glyphColor: "#ffb020",
+          isActive: () => state.grScanlinesEnabled && state.grCrtCurveEnabled,
+          apply: () => {
+            const on = !(state.grScanlinesEnabled && state.grCrtCurveEnabled);
+            state.grScanlinesEnabled = on;
+            state.grCrtCurveEnabled = on;
+            state.grPhosphorEnabled = on;
+            state.grPhosphorColor = "amber";
+            state.grVignetteEnabled = on;
+          },
+        },
+        {
+          id: "retro-vhs",
+          label: "VHS Tape",
+          bg: "linear-gradient(180deg, #1b0f26, #312e81, #be185d)",
+          glyph: "VHS",
+          glyphColor: "#f4f4f6",
+          isActive: () => state.grVhsEnabled,
+          apply: () => {
+            state.grVhsEnabled = !state.grVhsEnabled;
+            if (state.grVhsEnabled) state.grScanlinesEnabled = true;
+          },
+        },
+        {
+          id: "retro-sort",
+          label: "Pixel Sort",
+          bg: "linear-gradient(90deg, #09090b 0%, #38bdf8 30%, #f472b6 65%, #fafafa 100%)",
+          glyph: "SRT",
+          glyphColor: "#09090b",
+          isActive: () => state.grPixelSortEnabled,
+          apply: () => { state.grPixelSortEnabled = !state.grPixelSortEnabled; },
+        },
+        {
+          id: "retro-edge",
+          label: "Sobel Edge Ink",
+          bg: "#0a0a0c",
+          glyph: "EDG",
+          glyphColor: "#d84122",
+          propOverride: "edge",
+          isActive: () => state.grEdgeEnabled,
+          apply: () => {
+            state.grEdgeEnabled = !state.grEdgeEnabled;
+            if (state.grEdgeEnabled) state.grEdgeColor = "accent";
+          },
+        },
+      ],
+    },
+    {
+      title: "Grain",
+      prop: "grain",
+      items: [
+        {
+          id: "grain-subtle",
+          label: "Subtle Film Grain",
+          bg: "radial-gradient(#71717a 0.7px, #121216 0.7px) 0 0 / 3px 3px",
+          isActive: () => state.grainEnabled && state.grainAmount <= 0.18,
+          apply: () => {
+            const on = !(state.grainEnabled && state.grainAmount <= 0.18);
+            state.grainEnabled = on;
+            if (on) { state.grainAmount = 0.12; state.grainSize = 1.2; }
+          },
+        },
+        {
+          id: "grain-heavy",
+          label: "Heavy 35mm Grain",
+          bg: "radial-gradient(#d4d4d8 1px, #121216 1px) 0 0 / 4px 4px",
+          isActive: () => state.grainEnabled && state.grainAmount > 0.18,
+          apply: () => {
+            const on = !(state.grainEnabled && state.grainAmount > 0.18);
+            state.grainEnabled = on;
+            if (on) { state.grainAmount = 0.3; state.grainSize = 1.8; }
+          },
+        },
+      ],
+    },
+  ];
+
+  function applyGradSwatch(c1, c2, c3, c4, shape, angle) {
+    state.gradEnabled = true;
+    state.gradColor1 = c1;
+    state.gradColor2 = c2;
+    state.gradColor3 = c3;
+    state.gradColor4 = c4;
+    state.gradShape = shape;
+    state.gradAngle = angle;
+    if (mediaType === "gradient") state.gradOpacity = 1.0;
+  }
+
+  function applyGradPresetSwatch(presetKey, shape) {
+    const colors = GRAD_PRESETS[presetKey];
+    if (!colors) return;
+    state.gradPreset = presetKey;
+    applyGradSwatch(colors[0], colors[1], colors[2], colors[3], shape, state.gradAngle);
+  }
+
+  function applyAsciiSwatch(palette, ramp, style) {
+    state.asciiEnabled = true;
+    state.palette = palette;
+    state.ramp = ramp;
+    state.asciiStyle = style;
+  }
+
+  function toggleMode(enabledKey, modeKey, modeVal) {
+    const on = !(state[enabledKey] && state[modeKey] === modeVal);
+    state[enabledKey] = on;
+    if (on) state[modeKey] = modeVal;
+  }
+
+  function openPropAccordion(propKey, scrollIntoView = true) {
+    const sec = document.querySelector('.prop-accordion[data-prop="' + propKey + '"]');
+    if (!sec) return;
+    sec.classList.add("open");
+    if (scrollIntoView) {
+      sec.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+
+  function buildEffectsPanel() {
+    const container = $("effectsSwatches");
+    container.innerHTML = "";
+    for (const section of EFFECTS_SECTIONS) {
+      const group = document.createElement("div");
+      group.className = "fx-group";
+      group.dataset.fxGroup = section.prop;
+      group.innerHTML =
+        '<div class="fx-group-head"><span class="fx-group-title">' +
+        section.title +
+        '</span></div><div class="fx-grid"></div>';
+      const grid = group.querySelector(".fx-grid");
+
+      for (const item of section.items) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "swatch-btn";
+        btn.dataset.swatchId = item.id;
+        btn.title = item.label;
+        btn.style.background = item.bg;
+        if (item.glyph) {
+          const span = document.createElement("span");
+          span.className = "swatch-glyph";
+          span.textContent = item.glyph;
+          span.style.color = item.glyphColor || "#fff";
+          btn.appendChild(span);
+        }
+        btn.addEventListener("click", () => {
+          pushHistory();
+          item.apply();
+          syncAllInputsFromState();
+          renderFrame();
+          schedulePersist();
+          openPropAccordion(item.propOverride || section.prop, true);
+          if (currentView !== "studio") setView("studio");
+        });
+        grid.appendChild(btn);
+      }
+      container.appendChild(group);
+    }
+  }
+
+  function updateEffectSwatchStates() {
+    for (const section of EFFECTS_SECTIONS) {
+      for (const item of section.items) {
+        const btn = document.querySelector('.swatch-btn[data-swatch-id="' + item.id + '"]');
+        if (btn) btn.classList.toggle("active", !!item.isActive());
+      }
+    }
+  }
+
+  function updatePropActiveDots() {
+    const map = {
+      media: state.mediaEnabled && mediaType !== "gradient",
+      ascii: state.asciiEnabled,
+      gradient: state.gradEnabled,
+      pattern: state.patternEnabled,
+      optics: state.opticsEnabled,
+      light: state.lightEnabled,
+      waves: state.wavesEnabled,
+      glass: state.glassEnabled,
+      pixelate: state.pixelateEnabled,
+      dither: state.ditherEnabled,
+      halftone: state.halftoneEnabled,
+      plaid: state.plaidEnabled,
+      retro: state.grScanlinesEnabled || state.grCrtCurveEnabled || state.grPhosphorEnabled || state.grGlitchEnabled || state.grVignetteEnabled || state.grVhsEnabled || state.grPixelSortEnabled,
+      edge: state.grEdgeEnabled || state.grContourEnabled || state.grCrosshatchEnabled || state.grThresholdEnabled,
+      grain: state.grainEnabled,
+    };
+    document.querySelectorAll(".prop-accordion").forEach((sec) => {
+      sec.classList.toggle("is-enabled", !!map[sec.dataset.prop]);
+    });
+  }
+
+  // ============================================================
+  // Control Bindings (Two-Way Slider <-> Boxed Numeric Input)
+  // ============================================================
+  const SLIDER_BINDINGS = [
+    ["colsRange", "cols", true],
+    ["cellRatioRange", "cellRatio", false],
+    ["bloomRange", "bloom", true],
+    ["contrastRange", "contrast", false],
+    ["brightnessRange", "brightness", false],
+    ["thresholdRange", "threshold", false],
+    ["imgScaleRange", "imgScale", false],
+    ["imgPosXRange", "imgPosX", false],
+    ["imgPosYRange", "imgPosY", false],
+    ["imgBlurRange", "imgBlur", false],
+    ["imgBrightnessRange", "imgBrightness", false],
+    ["imgContrastRange", "imgContrast", false],
+    ["imgSaturationRange", "imgSaturation", false],
+    ["imgExposureRange", "imgExposure", false],
+    ["gradOpacityRange", "gradOpacity", false],
+    ["gradWarpRange", "gradWarp", false],
+    ["gradFlowRange", "gradFlow", false],
+    ["gradScaleRange", "gradScale", false],
+    ["gradAngleRange", "gradAngle", true],
+    ["patternColsRange", "patternCols", true],
+    ["patternRowsRange", "patternRows", true],
+    ["patternGapRange", "patternGap", true],
+    ["patternRadiusRange", "patternRadius", true],
+    ["opticsSoftnessRange", "opticsSoftness", false],
+    ["opticsAberrationRange", "opticsAberration", false],
+    ["glassAmountRange", "glassAmount", false],
+    ["glassStripsRange", "glassStrips", true],
+    ["glassShadowsRange", "glassShadows", false],
+    ["glassHighlightsRange", "glassHighlights", false],
+    ["lightIntensityRange", "lightIntensity", false],
+    ["lightRadiusRange", "lightRadius", false],
+    ["lightSourceXRange", "lightSourceX", false],
+    ["lightSourceYRange", "lightSourceY", false],
+    ["wavesDisplaceRange", "wavesDisplace", false],
+    ["wavesFreqRange", "wavesFrequency", false],
+    ["wavesSharpRange", "wavesSharpness", false],
+    ["wavesPhaseRange", "wavesPhase", false],
+    ["wavesFalloffRange", "wavesFalloff", false],
+    ["pixelateSizeRange", "pixelateSize", true],
+    ["ditherLevelsRange", "ditherLevels", true],
+    ["ditherPatRange", "ditherPatternSize", true],
+    ["ditherStrengthRange", "ditherStrength", false],
+    ["halftoneCellRange", "halftoneCellSize", true],
+    ["halftoneDotRange", "halftoneDotScale", false],
+    ["plaidColRange", "plaidColSize", true],
+    ["plaidRowRange", "plaidRowSize", true],
+    ["plaidBandRange", "plaidBandWidth", false],
+    ["plaidAngleRange", "plaidAngle", true],
+    ["grainAmountRange", "grainAmount", false],
+    ["grainSizeRange", "grainSize", false],
+    ["grHueRange", "grHue", true],
+    ["grGammaRange", "grGamma", false],
+    ["grSharpnessRange", "grSharpness", false],
+    ["grScanlinesOpacityRange", "grScanlinesOpacity", false],
+    ["grScanlinesSpacingRange", "grScanlinesSpacing", true],
+    ["grCrtCurveRange", "grCrtCurveAmount", false],
+    ["grPhosphorStrengthRange", "grPhosphorStrength", false],
+    ["grGlitchRange", "grGlitchAmount", false],
+    ["grVignetteRange", "grVignetteIntensity", false],
+    ["grVhsDistortionRange", "grVhsDistortion", false],
+    ["grVhsBleedRange", "grVhsBleed", false],
+    ["grVhsNoiseRange", "grVhsNoise", false],
+    ["grVhsTrackingRange", "grVhsTracking", false],
+    ["grPixelSortThreshRange", "grPixelSortThreshold", false],
+    ["grPixelSortStrengthRange", "grPixelSortStrength", false],
+    ["grEdgeThreshRange", "grEdgeThreshold", false],
+    ["grEdgeMixRange", "grEdgeMix", false],
+    ["grContourLevelsRange", "grContourLevels", true],
+    ["grCrosshatchSpacingRange", "grCrosshatchSpacing", true],
+    ["grCrosshatchWeightRange", "grCrosshatchWeight", false],
+    ["grThresholdPointRange", "grThresholdPoint", false],
+  ];
+
+  const TOGGLE_BINDINGS = [
+    ["mediaEnabledToggle", "mediaEnabled"],
+    ["asciiEnabledToggle", "asciiEnabled"],
+    ["ditherCheck", "dither"],
+    ["vignetteCheck", "vignette"],
+    ["invertCheck", "invert"],
+    ["pureBlackCheck", "pureBlack"],
+    ["gradEnabledToggle", "gradEnabled"],
+    ["patternEnabledToggle", "patternEnabled"],
+    ["opticsEnabledToggle", "opticsEnabled"],
+    ["lightEnabledToggle", "lightEnabled"],
+    ["wavesEnabledToggle", "wavesEnabled"],
+    ["glassEnabledToggle", "glassEnabled"],
+    ["pixelateEnabledToggle", "pixelateEnabled"],
+    ["ditherEnabledToggle", "ditherEnabled"],
+    ["halftoneEnabledToggle", "halftoneEnabled"],
+    ["halftoneStaggerCheck", "halftoneStagger"],
+    ["plaidEnabledToggle", "plaidEnabled"],
+    ["grainEnabledToggle", "grainEnabled"],
+    ["grScanlinesToggle", "grScanlinesEnabled"],
+    ["grCrtCurveToggle", "grCrtCurveEnabled"],
+    ["grPhosphorToggle", "grPhosphorEnabled"],
+    ["grGlitchToggle", "grGlitchEnabled"],
+    ["grVignetteToggle", "grVignetteEnabled"],
+    ["grVhsToggle", "grVhsEnabled"],
+    ["grPixelSortToggle", "grPixelSortEnabled"],
+    ["grPixelSortReverseCheck", "grPixelSortReverse"],
+    ["grEdgeToggle", "grEdgeEnabled"],
+    ["grContourToggle", "grContourEnabled"],
+    ["grCrosshatchToggle", "grCrosshatchEnabled"],
+    ["grThresholdToggle", "grThresholdEnabled"],
+  ];
+
+  const SELECT_BINDINGS = [
+    ["paletteSelect", "palette", false],
+    ["asciiStyleSelect", "asciiStyle", false],
+    ["rampSelect", "ramp", false],
+    ["fpsSelect", "fps", true],
+    ["asciiBgSelect", "asciiBg", false],
+    ["imgFilterSelect", "imgFilter", false],
+    ["gradShapeSelect", "gradShape", false],
+    ["gradBlendSelect", "gradBlend", false],
+    ["patternLayoutSelect", "patternLayout", false],
+    ["glassModeSelect", "glassMode", false],
+    ["lightModeSelect", "lightMode", false],
+    ["ditherAlgoSelect", "ditherAlgo", false],
+    ["ditherPaletteSelect", "ditherPalette", false],
+    ["ditherMatrixSelect", "ditherMatrix", true],
+    ["ditherQuantizeSelect", "ditherQuantize", false],
+    ["halftoneStyleSelect", "halftoneStyle", false],
+    ["halftoneColorSelect", "halftoneColor", false],
+    ["plaidBlendSelect", "plaidBlend", false],
+    ["plaidColorSelect", "plaidColor", false],
+    ["grColorModeSelect", "grColorMode", false],
+    ["grPhosphorColorSelect", "grPhosphorColor", false],
+    ["grPixelSortDirSelect", "grPixelSortDir", false],
+    ["grEdgeMethodSelect", "grEdgeMethod", false],
+    ["grEdgeColorSelect", "grEdgeColor", false],
+    ["grContourFillSelect", "grContourFill", false],
+  ];
+
+  const COLOR_BINDINGS = [
+    ["gradColor1", "gradColor1"],
+    ["gradColor2", "gradColor2"],
+    ["gradColor3", "gradColor3"],
+    ["gradColor4", "gradColor4"],
+    ["patternGapColor", "patternGapColor"],
+    ["halftonePaperColor", "halftonePaperColor"],
+    ["grThresholdFg", "grThresholdFg"],
+    ["grThresholdBg", "grThresholdBg"],
+  ];
+
+  function formatNumDisplay(val, isInt) {
+    if (isInt) return String(Math.round(val));
+    const abs = Math.abs(val);
+    if (abs === 0) return "0";
+    return Number(val.toFixed(3)).toString();
+  }
+
+  function updateGradientPreviewBar() {
+    const bar = $("gradBarPreview");
+    if (bar) {
+      bar.style.background =
+        "linear-gradient(90deg, " +
+        state.gradColor1 + ", " +
+        state.gradColor2 + ", " +
+        state.gradColor3 + ", " +
+        state.gradColor4 + ")";
+    }
+    for (let i = 1; i <= 4; i++) {
+      const hexEl = $("gradHex" + i);
+      if (hexEl) hexEl.textContent = (state["gradColor" + i] || "#000000").toUpperCase();
+    }
+  }
+
+  function syncAllInputsFromState() {
+    for (const [id, key, isInt] of SLIDER_BINDINGS) {
+      const range = $(id);
+      const num = $(id + "Num");
+      const val = state[key];
+      if (range && val !== undefined) range.value = String(val);
+      if (num && val !== undefined) num.value = formatNumDisplay(val, isInt);
+    }
+    for (const [id, key] of TOGGLE_BINDINGS) {
+      const el = $(id);
+      if (el) el.checked = !!state[key];
+    }
+    for (const [id, key] of SELECT_BINDINGS) {
+      const el = $(id);
+      if (el && state[key] !== undefined) el.value = String(state[key]);
+    }
+    for (const [id, key] of COLOR_BINDINGS) {
+      const el = $(id);
+      if (el && state[key]) el.value = state[key];
+    }
+    const gp = $("gradPresetSelect");
+    if (gp) gp.value = state.gradPreset || "leo-cyan";
+    const cr = $("customRampInput");
+    if (cr) cr.value = state.customRamp || " .:-=+*#%@";
+    const crRow = $("customRampRow");
+    if (crRow) crRow.style.display = state.ramp === "custom" ? "" : "none";
+    if (btnSpeedCycle) btnSpeedCycle.textContent = state.speed.toFixed(1) + "×";
+
+    updateGradientPreviewBar();
+    syncAspectButtons();
+    updateEffectSwatchStates();
+    updatePropActiveDots();
+  }
+
+  function bindAllControls() {
+    for (const [id, key, isInt] of SLIDER_BINDINGS) {
+      const range = $(id);
+      const num = $(id + "Num");
+      if (!range) continue;
+
+      range.addEventListener("pointerdown", () => pushHistory());
+      range.addEventListener("input", () => {
+        const val = isInt ? parseInt(range.value, 10) : parseFloat(range.value);
+        if (!Number.isFinite(val)) return;
+        state[key] = val;
+        if (num) num.value = formatNumDisplay(val, isInt);
+        if (key === "cols") updateCanvasDimensions();
+        renderFrame();
+        updateEffectSwatchStates();
+        schedulePersist();
+      });
+
+      if (num) {
+        num.addEventListener("change", () => {
+          const parsed = isInt ? parseInt(num.value, 10) : parseFloat(num.value);
+          if (!Number.isFinite(parsed)) {
+            num.value = formatNumDisplay(state[key], isInt);
+            return;
+          }
+          const min = parseFloat(range.min);
+          const max = parseFloat(range.max);
+          const clamped = Math.max(min, Math.min(max, parsed));
+          pushHistory();
+          state[key] = isInt ? Math.round(clamped) : clamped;
+          range.value = String(state[key]);
+          num.value = formatNumDisplay(state[key], isInt);
+          if (key === "cols") updateCanvasDimensions();
+          renderFrame();
+          updateEffectSwatchStates();
+          schedulePersist();
+        });
+      }
+    }
+
+    for (const [id, key] of TOGGLE_BINDINGS) {
+      const el = $(id);
+      if (!el) continue;
+      el.addEventListener("change", () => {
+        pushHistory();
+        state[key] = el.checked;
+        renderFrame();
+        updateEffectSwatchStates();
+        updatePropActiveDots();
+        schedulePersist();
+      });
+    }
+
+    for (const [id, key, isInt] of SELECT_BINDINGS) {
+      const el = $(id);
+      if (!el) continue;
+      el.addEventListener("change", () => {
+        pushHistory();
+        state[key] = isInt ? parseInt(el.value, 10) : el.value;
+        if (key === "ramp") {
+          const crRow = $("customRampRow");
+          if (crRow) crRow.style.display = state.ramp === "custom" ? "" : "none";
+        }
+        renderFrame();
+        updateEffectSwatchStates();
+        schedulePersist();
+      });
+    }
+
+    for (const [id, key] of COLOR_BINDINGS) {
+      const el = $(id);
+      if (!el) continue;
+      el.addEventListener("input", () => {
+        state[key] = el.value;
+        updateGradientPreviewBar();
+        renderFrame();
+        schedulePersist();
+      });
+    }
+
+    $("gradPresetSelect").addEventListener("change", (e) => {
+      const colors = GRAD_PRESETS[e.target.value];
+      if (!colors) return;
+      pushHistory();
+      state.gradPreset = e.target.value;
+      state.gradColor1 = colors[0];
+      state.gradColor2 = colors[1];
+      state.gradColor3 = colors[2];
+      state.gradColor4 = colors[3];
+      state.gradEnabled = true;
+      syncAllInputsFromState();
+      renderFrame();
+      schedulePersist();
+    });
+
+    $("customRampInput").addEventListener("input", (e) => {
+      state.customRamp = e.target.value || " .:-=+*#%@";
+      renderFrame();
+      schedulePersist();
+    });
+
+    // Accordion toggles
+    document.querySelectorAll("[data-acc-toggle]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        btn.closest(".prop-accordion").classList.toggle("open");
+      });
+    });
+  }
+
+  // ============================================================
+  // Inspiration Gallery (Curated Recipes)
+  // ============================================================
+  const INSPIRATION_RECIPES = [
+    {
+      title: "Leo Hero Cyan",
+      desc: "Signature cyan/mint ASCII with bloom",
+      bg: "radial-gradient(circle at 30% 30%, #1d6f67, #061116 70%)",
+      glyph: ".:;i=+xvAX80#@",
+      glyphColor: "#89ffe8",
+      patch: { asciiEnabled: true, palette: "leo-mint", ramp: "leo-hero", asciiStyle: "characters", bloom: 110, grainEnabled: false, glassEnabled: false },
+    },
+    {
+      title: "SC Vermilion Editorial",
+      desc: "Simon256px vermilion #D84122 + subtle grain",
+      bg: "radial-gradient(circle at 40% 35%, #8e2814, #0a0a0c 75%)",
+      glyph: "01 // #D84122",
+      glyphColor: "#e8532f",
+      patch: { asciiEnabled: true, palette: "vermilion-sc", ramp: "leo-hero", asciiStyle: "characters", bloom: 95, grainEnabled: true, grainAmount: 0.1 },
+    },
+    {
+      title: "Fluted Glass Aurora",
+      desc: "Pryzm fluted glass over warped neon gradient",
+      bg: "repeating-linear-gradient(90deg, rgba(168,85,247,0.85) 0 6px, rgba(56,189,248,0.85) 6px 12px, #09090b 12px 15px)",
+      glyph: "FLUTED",
+      glyphColor: "#ffffff",
+      patch: { asciiEnabled: false, gradEnabled: true, gradPreset: "iridescent", gradColor1: "#14132b", gradColor2: "#6c3ce9", gradColor3: "#00d4ff", gradColor4: "#ff6bd6", gradOpacity: 0.85, glassEnabled: true, glassMode: "fluted", glassAmount: 0.6, glassStrips: 24, grainEnabled: true, grainAmount: 0.1 },
+    },
+    {
+      title: "VT320 Amber CRT",
+      desc: "Scanlines, curved phosphor monitor & vignette",
+      bg: "repeating-linear-gradient(0deg, rgba(255,176,32,0.45) 0 1px, #120b03 1px 4px)",
+      glyph: "VT320 >_",
+      glyphColor: "#ffb020",
+      patch: { asciiEnabled: true, palette: "leo-warm", ramp: "standard", grScanlinesEnabled: true, grScanlinesOpacity: 0.34, grCrtCurveEnabled: true, grCrtCurveAmount: 0.22, grPhosphorEnabled: true, grPhosphorColor: "amber", grVignetteEnabled: true },
+    },
+    {
+      title: "GameBoy DMG-01",
+      desc: "4-shade Atkinson dither matrix",
+      bg: "linear-gradient(135deg, #0f380f, #306230, #8bac0f, #9bbc0f)",
+      glyph: "▓▒░ DMG",
+      glyphColor: "#9bbc0f",
+      patch: { asciiEnabled: false, ditherEnabled: true, ditherAlgo: "atkinson", ditherPalette: "gameboy", ditherPatternSize: 2, ditherStrength: 1.0 },
+    },
+    {
+      title: "Matrix Katakana",
+      desc: "Dense Japanese terminal rain glyphs",
+      bg: "linear-gradient(180deg, #031508, #0a3316)",
+      glyph: "ｦｧｨｩｪ 01",
+      glyphColor: "#33ff66",
+      patch: { asciiEnabled: true, palette: "gameboy", ramp: "matrix", asciiStyle: "characters", bloom: 120, grScanlinesEnabled: true, grScanlinesOpacity: 0.22 },
+    },
+    {
+      title: "VHS Tracking Tape",
+      desc: "Analog chroma bleed, noise & scanlines",
+      bg: "linear-gradient(135deg, #1b0f26, #312e81, #be185d)",
+      glyph: "PLAY ▸ VHS",
+      glyphColor: "#f4f4f6",
+      patch: { asciiEnabled: false, grVhsEnabled: true, grVhsDistortion: 0.5, grVhsBleed: 0.6, grScanlinesEnabled: true, grScanlinesOpacity: 0.24 },
+    },
+    {
+      title: "Risograph Print",
+      desc: "Floyd-Steinberg print ink + film grain",
+      bg: "linear-gradient(135deg, #0d1b2a, #ff48b0, #0078bf, #ffe800)",
+      glyph: "RISO",
+      glyphColor: "#f7f3e9",
+      patch: { asciiEnabled: false, ditherEnabled: true, ditherAlgo: "floyd-steinberg", ditherPalette: "risograph", ditherPatternSize: 2, ditherStrength: 0.95, grainEnabled: true, grainAmount: 0.14 },
+    },
+    {
+      title: "Braille Micro-Art",
+      desc: "High-density monochrome Braille characters",
+      bg: "#0c0c0e",
+      glyph: "⣿⣷⣤⣀",
+      glyphColor: "#f4f4f6",
+      patch: { asciiEnabled: true, palette: "mono-white", ramp: "braille", cols: 160, bloom: 40 },
+    },
+    {
+      title: "Pixel Sort Glitch",
+      desc: "Horizontal luminance streak sorting",
+      bg: "linear-gradient(90deg, #09090b, #38bdf8, #f472b6, #ffffff)",
+      glyph: "SORT //",
+      glyphColor: "#09090b",
+      patch: { asciiEnabled: false, grPixelSortEnabled: true, grPixelSortDir: "horizontal", grPixelSortThreshold: 0.32, grPixelSortStrength: 0.85 },
+    },
+    {
+      title: "Sobel Vermilion Ink",
+      desc: "Crisp edge detection in vermilion ink",
+      bg: "#0a0a0c",
+      glyph: "SOBEL",
+      glyphColor: "#d84122",
+      patch: { asciiEnabled: false, grEdgeEnabled: true, grEdgeMethod: "sobel", grEdgeColor: "accent", grEdgeMix: 0.92 },
+    },
+    {
+      title: "Caustics & Frosted Optics",
+      desc: "Refracted water caustics + aberration",
+      bg: "radial-gradient(circle at 60% 40%, #67e8f9, #1e3a8a 60%, #09090b)",
+      glyph: "OPTICS",
+      glyphColor: "#e0f2fe",
+      patch: { asciiEnabled: false, lightEnabled: true, lightMode: "caustics", lightIntensity: 0.7, glassEnabled: true, glassMode: "frosted", glassAmount: 0.45, opticsEnabled: true, opticsAberration: 0.4 },
+    },
+    {
+      title: "Halftone Newspaper",
+      desc: "Classic dotted halftone print screen",
+      bg: "radial-gradient(circle, #e8e4da 2.5px, #141414 2.6px) 0 0 / 8px 8px",
+      glyph: "HALFTONE",
+      glyphColor: "#e8e4da",
+      patch: { asciiEnabled: false, halftoneEnabled: true, halftoneStyle: "dots", halftoneCellSize: 14, halftoneDotScale: 0.9 },
+    },
+    {
+      title: "Neon Plaid",
+      desc: "Woven luminous screen bands",
+      bg: "repeating-linear-gradient(90deg, rgba(216,65,34,0.5) 0 4px, transparent 4px 10px), repeating-linear-gradient(0deg, rgba(56,189,248,0.5) 0 4px, #0b0b0d 4px 10px)",
+      glyph: "PLAID",
+      glyphColor: "#ffffff",
+      patch: { asciiEnabled: false, plaidEnabled: true, plaidBlend: "screen", plaidBandWidth: 0.48 },
+    },
+  ];
+
+  function buildInspirationGallery() {
+    const grid = $("inspirationGrid");
+    grid.innerHTML = "";
+    for (const rec of INSPIRATION_RECIPES) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "recipe-card";
+      card.innerHTML =
+        '<div class="recipe-thumb" style="background:' + rec.bg + ';">' +
+        '<span class="swatch-glyph" style="font-size:13px;color:' + rec.glyphColor + ';">' + rec.glyph + '</span>' +
+        '</div>' +
+        '<div class="recipe-card-body">' +
+        '<div class="recipe-card-title">' + rec.title + '</div>' +
+        '<div class="recipe-card-desc">' + rec.desc + '</div>' +
+        '</div>';
+      card.addEventListener("click", () => {
+        pushHistory();
+        state = { ...DEFAULTS, aspect: state.aspect, ...rec.patch };
+        syncAllInputsFromState();
+        updateCanvasDimensions();
+        setView("studio");
+        renderFrame();
+        schedulePersist();
+        showStatus("Applied " + rec.title);
+      });
+      grid.appendChild(card);
+    }
+  }
+
+  // ============================================================
+  // Randomize Look
+  // ============================================================
+  function randomizeLook() {
+    pushHistory();
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const gradKeys = Object.keys(GRAD_PRESETS);
+    const palKeys = ["leo-mint", "vermilion-sc", "original-rgb", "mono-white", "cyberpunk", "risograph", "pryzm-aurora", "gameboy"];
+    const rampKeys = ["leo-hero", "standard", "braille", "matrix", "blocks"];
+
+    state = { ...DEFAULTS, aspect: state.aspect };
+    const useAscii = Math.random() > 0.35;
+    state.asciiEnabled = useAscii;
+    if (useAscii) {
+      state.palette = pick(palKeys);
+      state.ramp = pick(rampKeys);
+      state.cols = Math.round(90 + Math.random() * 90);
+      state.bloom = Math.round(50 + Math.random() * 110);
+    }
+    if (Math.random() > 0.4 || mediaType === "gradient") {
+      const gp = pick(gradKeys);
+      const colors = GRAD_PRESETS[gp];
+      state.gradEnabled = true;
+      state.gradPreset = gp;
+      state.gradColor1 = colors[0];
+      state.gradColor2 = colors[1];
+      state.gradColor3 = colors[2];
+      state.gradColor4 = colors[3];
+      state.gradShape = pick(["warped", "linear", "radial", "mesh"]);
+      state.gradOpacity = mediaType === "gradient" ? 1.0 : Number((0.35 + Math.random() * 0.45).toFixed(2));
+    }
+    if (Math.random() > 0.55) {
+      state.glassEnabled = true;
+      state.glassMode = pick(["fluted", "frosted", "ripple", "mosaic"]);
+      state.glassAmount = Number((0.35 + Math.random() * 0.45).toFixed(2));
+    }
+    if (Math.random() > 0.65) {
+      state.lightEnabled = true;
+      state.lightMode = pick(["glow", "caustics", "iridescence", "rays"]);
+    }
+    if (Math.random() > 0.6) {
+      state.grainEnabled = true;
+      state.grainAmount = Number((0.08 + Math.random() * 0.14).toFixed(2));
+    }
+
+    syncAllInputsFromState();
+    updateCanvasDimensions();
+    renderFrame();
+    schedulePersist();
+    showStatus("Randomized look");
+  }
+
+  // ============================================================
+  // Export Pipeline (PNG, SVG, TXT, HTML, WebM, Copy ASCII, JSON)
+  // ============================================================
   function downloadBlob(blob, filename) {
-    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
+    const url = URL.createObjectURL(blob);
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
   function baseName() {
-    return (mediaName || "ascii-pryzm").replace(/\.[^.]+$/, "");
+    return (activeWorkTitle || mediaName || "simon256px-ascii").replace(/.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]+/g, "-");
   }
 
   function getExportWidth() {
-    const tier = exportResSelect.value;
-    if (tier === "preview") return 720;
-    if (tier === "fhd") return 1920;
-    if (tier === "2k") return 2560;
+    const v = exportResSelect ? exportResSelect.value : "hd";
+    if (v === "preview") return 720;
+    if (v === "fhd") return 1920;
+    if (v === "2k") return 2560;
     return 1280;
   }
 
   function exportPng() {
     if (!mediaType) return;
-    const targetW = getExportWidth();
-    const { w, h } = computeCanvasSize(targetW);
-    const outCanvas = document.createElement("canvas");
-    outCanvas.width = w;
-    outCanvas.height = h;
-    const outCtx = outCanvas.getContext("2d");
-    const src = getCurrentSourceDrawable();
-    engine.render(outCtx, w, h, src, mediaWidth, mediaHeight, { ...state, _exporting: true }, animTimeSec);
-    outCanvas.toBlob((blob) => {
+    const { w, h } = computeCanvasSize(getExportWidth());
+    const off = document.createElement("canvas");
+    off.width = w;
+    off.height = h;
+    const octx = off.getContext("2d");
+    engine.render(octx, w, h, getCurrentSourceDrawable(), mediaWidth, mediaHeight, state, animTimeSec);
+    off.toBlob((blob) => {
       if (blob) {
         downloadBlob(blob, baseName() + "-" + w + "x" + h + ".png");
-        showStatus("PNG exporté (" + w + "×" + h + ")");
+        showStatus("Exported PNG (" + w + "×" + h + ")");
       }
     }, "image/png");
   }
 
   function exportSvg() {
     if (!mediaType) return;
-    const svg = engine.buildAsciiSvg(canvas.width, canvas.height, state);
-    downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), baseName() + "-ascii.svg");
-    showStatus("SVG ASCII exporté");
+    const { w, h } = computeCanvasSize(getExportWidth());
+    const svg = engine.buildAsciiSvg(w, h, getCurrentSourceDrawable(), mediaWidth, mediaHeight, state, animTimeSec);
+    downloadBlob(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }), baseName() + ".svg");
+    showStatus("Exported SVG");
   }
 
   function exportTxt() {
     if (!lastAsciiLines.length) {
-      showStatus("Active le rendu ASCII pour exporter en .txt");
+      showStatus("Enable ASCII to export TXT");
       return;
     }
-    const blob = new Blob([lastAsciiLines.join("\n")], { type: "text/plain;charset=utf-8" });
-    downloadBlob(blob, baseName() + "-ascii.txt");
-    showStatus("Texte ASCII exporté");
+    downloadBlob(new Blob([lastAsciiLines.join("\n")], { type: "text/plain;charset=utf-8" }), baseName() + ".txt");
+    showStatus("Exported TXT");
+  }
+
+  async function copyAsciiText() {
+    if (!lastAsciiLines.length) {
+      showStatus("Enable ASCII to copy text");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(lastAsciiLines.join("\n"));
+      showStatus("Copied ASCII text");
+    } catch (_) {
+      showStatus("Clipboard unavailable");
+    }
+  }
+
+  function exportHtml() {
+    if (!mediaType) return;
+    const dataUrl = canvas.toDataURL("image/png");
+    const asciiText = lastAsciiLines.length
+      ? lastAsciiLines.join("\n").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      : "";
+    const doc =
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + baseName() +
+      '</title><style>body{margin:0;background:#000;color:#e9e9e4;display:grid;place-items:center;min-height:100vh;font-family:monospace}img{max-width:96vw;max-height:90vh;border-radius:10px}pre{font-size:9px;line-height:1;display:none}</style></head><body><img src="' +
+      dataUrl + '" alt="Simon256px ASCII Art"><pre>' + asciiText + "</pre></body></html>";
+    downloadBlob(new Blob([doc], { type: "text/html;charset=utf-8" }), baseName() + ".html");
+    showStatus("Exported HTML");
   }
 
   async function exportWebm() {
-    if (isRecording || !mediaType) return;
+    if (!mediaType || isRecording) return;
     if (typeof MediaRecorder === "undefined") {
-      showStatus("MediaRecorder non supporté par ce navigateur", true);
+      showStatus("MediaRecorder unavailable");
       return;
     }
     isRecording = true;
-    btnExportWebm.disabled = true;
+    const fps = state.fps || 24;
+    const durSec = parseInt(exportDurationSelect ? exportDurationSelect.value : "6", 10) || 6;
+    const { w, h } = computeCanvasSize(Math.min(1280, getExportWidth()));
+    const recCanvas = document.createElement("canvas");
+    recCanvas.width = w;
+    recCanvas.height = h;
+    const rctx = recCanvas.getContext("2d");
 
-    const prevPlaying = playing;
-    const prevAnim = animateEffects;
-    let durationMs = 4000;
-
-    if (mediaType === "video" && videoEl && Number.isFinite(videoEl.duration)) {
-      videoEl.currentTime = 0;
-      durationMs = Math.min(15000, Math.max(1500, (videoEl.duration / state.speed) * 1000));
-      setPlaying(true);
-    } else if (mediaType === "gif" && gifData) {
-      gifElapsedMs = 0;
-      durationMs = Math.min(15000, Math.max(1500, gifData.totalMs / state.speed));
-      setPlaying(true);
-    } else {
-      setAnimateEffects(true);
-      durationMs = 4000;
-    }
-
-    showStatus("Enregistrement WebM (" + (durationMs / 1000).toFixed(1) + "s)...", true);
-
-    const stream = canvas.captureStream(state.fps);
     const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
       ? "video/webm;codecs=vp9"
       : "video/webm";
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+    const stream = recCanvas.captureStream(fps);
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000 });
     const chunks = [];
     recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 
-    const done = new Promise((resolve) => { recorder.onstop = () => resolve(); });
-    recorder.start(100);
-    await new Promise((r) => setTimeout(r, durationMs));
+    const done = new Promise((resolve) => { recorder.onstop = resolve; });
+    recorder.start();
+    showStatus("Recording " + durSec + "s WebM…", true);
+
+    const totalFrames = Math.max(1, Math.round(durSec * fps));
+    const startT = animTimeSec;
+    for (let i = 0; i < totalFrames; i++) {
+      const t = startT + (i / fps) * state.speed;
+      engine.render(rctx, w, h, getCurrentSourceDrawable(), mediaWidth, mediaHeight, state, t);
+      await new Promise((r) => setTimeout(r, Math.max(8, Math.round(1000 / fps))));
+    }
     recorder.stop();
     await done;
-
-    downloadBlob(new Blob(chunks, { type: "video/webm" }), baseName() + "-studio.webm");
-    showStatus("Vidéo WebM exportée !");
     isRecording = false;
-    btnExportWebm.disabled = false;
-    setPlaying(prevPlaying);
-    setAnimateEffects(prevAnim);
+    downloadBlob(new Blob(chunks, { type: "video/webm" }), baseName() + ".webm");
+    showStatus("Exported WebM (" + durSec + "s)");
   }
 
-  async function exportHtml() {
-    if (!mediaType) return;
-    showStatus("Génération du fichier HTML...", true);
-    const frames = [];
-    const totalFrames = (mediaType === "image" || mediaType === "gradient") ? (animateEffects ? 24 : 1) : Math.min(60, Math.max(12, state.fps * 3));
-
-    if (mediaType === "video" && videoEl && Number.isFinite(videoEl.duration)) {
-      const wasPlaying = playing;
-      setPlaying(false);
-      for (let i = 0; i < totalFrames; i++) {
-        videoEl.currentTime = (i / totalFrames) * videoEl.duration;
-        await new Promise((r) => { videoEl.onseeked = () => r(); setTimeout(r, 120); });
-        renderFrame();
-        frames.push(lastAsciiLines.join("\n"));
-      }
-      if (wasPlaying) setPlaying(true);
-    } else if (mediaType === "gif" && gifData) {
-      const step = Math.max(1, Math.floor(gifData.frames.length / totalFrames));
-      for (let i = 0; i < gifData.frames.length; i += step) {
-        gifElapsedMs = i * (gifData.totalMs / gifData.frames.length);
-        renderFrame();
-        frames.push(lastAsciiLines.join("\n"));
-      }
-    } else {
-      for (let i = 0; i < totalFrames; i++) {
-        animTimeSec = i / Math.max(1, state.fps);
-        renderFrame();
-        frames.push(lastAsciiLines.join("\n"));
-      }
-    }
-
-    const bg = state.pureBlack ? "#000000" : "#08090a";
-    const doc = [
-      "<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>" + baseName() + " · ASCII</title>",
-      "<style>body{margin:0;background:" + bg + ";color:#5ff4db;display:grid;place-items:center;min-height:100vh;overflow:hidden;font-family:'IBM Plex Mono',ui-monospace,monospace}",
-      "pre{font-size:min(1.15vw,13px);line-height:1.05;margin:0;text-shadow:0 0 12px rgba(95,244,219,.45)}</style></head>",
-      "<body><pre id='p'></pre><script>const F=" + JSON.stringify(frames) + ";let i=0;const p=document.getElementById('p');",
-      "function tick(){p.textContent=F[i];i=(i+1)%F.length;}tick();if(F.length>1)setInterval(tick," + Math.round(1000 / state.fps) + ");<\/script></body></html>",
-    ].join("");
-    downloadBlob(new Blob([doc], { type: "text/html;charset=utf-8" }), baseName() + "-ascii.html");
-    showStatus("Animation HTML exportée");
-  }
-
-  // Control bindings table
-  const BINDINGS = [
-    // ASCII
-    { id: "chkAsciiEnabled", key: "asciiEnabled", type: "bool" },
-    { id: "paletteSelect", key: "palette", type: "str" },
-    { id: "asciiStyleSelect", key: "asciiStyle", type: "str" },
-    { id: "rampSelect", key: "ramp", type: "str" },
-    { id: "colsRange", key: "cols", type: "int", valId: "colsVal", resize: true },
-    { id: "cellRatioRange", key: "cellRatio", type: "float", valId: "cellRatioVal", fmt: (v) => v.toFixed(2) },
-    { id: "bloomRange", key: "bloom", type: "int", valId: "bloomVal", fmt: (v) => v + "%" },
-    { id: "contrastRange", key: "contrast", type: "float", valId: "contrastVal", fmt: (v) => v.toFixed(2) },
-    { id: "brightnessRange", key: "brightness", type: "float", valId: "brightnessVal", fmt: (v) => v.toFixed(2) },
-    { id: "thresholdRange", key: "threshold", type: "float", valId: "thresholdVal", fmt: (v) => v.toFixed(3) },
-    { id: "fpsSelect", key: "fps", type: "int", valId: "fpsVal", fmt: (v) => v + " fps" },
-    { id: "speedRange", key: "speed", type: "float", valId: "speedVal", fmt: (v) => v.toFixed(2) + "×" },
-    { id: "asciiBgSelect", key: "asciiBg", type: "str" },
-    { id: "chkVignette", key: "vignette", type: "bool" },
-    { id: "chkDither", key: "dither", type: "bool" },
-    { id: "chkInvert", key: "invert", type: "bool" },
-    { id: "chkPureBlack", key: "pureBlack", type: "bool" },
-
-    // Image Layer
-    { id: "chkMediaEnabled", key: "mediaEnabled", type: "bool" },
-    { id: "imgFilterSelect", key: "imgFilter", type: "str" },
-    { id: "imgScaleRange", key: "imgScale", type: "float", valId: "imgScaleVal", fmt: (v) => v.toFixed(2) + "×" },
-    { id: "imgPosXRange", key: "imgPosX", type: "float", valId: "imgPosXVal", fmt: (v) => Math.round(v * 100) + "%" },
-    { id: "imgPosYRange", key: "imgPosY", type: "float", valId: "imgPosYVal", fmt: (v) => Math.round(v * 100) + "%" },
-    { id: "imgBlurRange", key: "imgBlur", type: "float", valId: "imgBlurVal", fmt: (v) => v.toFixed(1) + " px" },
-    { id: "imgBrightnessRange", key: "imgBrightness", type: "float", valId: "imgBrightnessVal", fmt: (v) => v.toFixed(2) },
-    { id: "imgContrastRange", key: "imgContrast", type: "float", valId: "imgContrastVal", fmt: (v) => v.toFixed(2) },
-    { id: "imgSaturationRange", key: "imgSaturation", type: "float", valId: "imgSaturationVal", fmt: (v) => v.toFixed(2) },
-    { id: "imgExposureRange", key: "imgExposure", type: "float", valId: "imgExposureVal", fmt: (v) => v.toFixed(2) },
-
-    // Gradient Layer
-    { id: "chkGradEnabled", key: "gradEnabled", type: "bool" },
-    { id: "gradColor1", key: "gradColor1", type: "str" },
-    { id: "gradColor2", key: "gradColor2", type: "str" },
-    { id: "gradColor3", key: "gradColor3", type: "str" },
-    { id: "gradColor4", key: "gradColor4", type: "str" },
-    { id: "gradShapeSelect", key: "gradShape", type: "str" },
-    { id: "gradBlendSelect", key: "gradBlend", type: "str" },
-    { id: "gradOpacityRange", key: "gradOpacity", type: "float", valId: "gradOpacityVal", fmt: (v) => Math.round(v * 100) + "%" },
-    { id: "gradWarpRange", key: "gradWarp", type: "float", valId: "gradWarpVal", fmt: (v) => v.toFixed(2) },
-    { id: "gradFlowRange", key: "gradFlow", type: "float", valId: "gradFlowVal", fmt: (v) => v.toFixed(2) },
-    { id: "gradScaleRange", key: "gradScale", type: "float", valId: "gradScaleVal", fmt: (v) => v.toFixed(2) },
-    { id: "gradAngleRange", key: "gradAngle", type: "int", valId: "gradAngleVal", fmt: (v) => v + "°" },
-
-    // Pattern Layer
-    { id: "chkPatternEnabled", key: "patternEnabled", type: "bool" },
-    { id: "patternLayoutSelect", key: "patternLayout", type: "str" },
-    { id: "patternColsRange", key: "patternCols", type: "int", valId: "patternColsVal" },
-    { id: "patternRowsRange", key: "patternRows", type: "int", valId: "patternRowsVal" },
-    { id: "patternGapRange", key: "patternGap", type: "int", valId: "patternGapVal", fmt: (v) => v + "px" },
-    { id: "patternRadiusRange", key: "patternRadius", type: "int", valId: "patternRadiusVal", fmt: (v) => v + "px" },
-    { id: "patternGapColor", key: "patternGapColor", type: "str" },
-
-    // Optics
-    { id: "chkOpticsEnabled", key: "opticsEnabled", type: "bool" },
-    { id: "opticsSoftnessRange", key: "opticsSoftness", type: "float", valId: "opticsSoftnessVal", fmt: (v) => v.toFixed(2) },
-    { id: "opticsAberrationRange", key: "opticsAberration", type: "float", valId: "opticsAberrationVal", fmt: (v) => v.toFixed(2) },
-
-    // Glass
-    { id: "chkGlassEnabled", key: "glassEnabled", type: "bool" },
-    { id: "glassModeSelect", key: "glassMode", type: "str" },
-    { id: "glassAmountRange", key: "glassAmount", type: "float", valId: "glassAmountVal", fmt: (v) => v.toFixed(2) },
-    { id: "glassStripsRange", key: "glassStrips", type: "int", valId: "glassStripsVal" },
-    { id: "glassShadowsRange", key: "glassShadows", type: "float", valId: "glassShadowsVal", fmt: (v) => v.toFixed(2) },
-    { id: "glassHighlightsRange", key: "glassHighlights", type: "float", valId: "glassHighlightsVal", fmt: (v) => v.toFixed(2) },
-
-    // Light
-    { id: "chkLightEnabled", key: "lightEnabled", type: "bool" },
-    { id: "lightModeSelect", key: "lightMode", type: "str" },
-    { id: "lightIntensityRange", key: "lightIntensity", type: "float", valId: "lightIntensityVal", fmt: (v) => v.toFixed(2) },
-    { id: "lightRadiusRange", key: "lightRadius", type: "float", valId: "lightRadiusVal", fmt: (v) => v.toFixed(2) },
-    { id: "lightSourceXRange", key: "lightSourceX", type: "float", valId: "lightSourceXVal", fmt: (v) => v.toFixed(2) },
-    { id: "lightSourceYRange", key: "lightSourceY", type: "float", valId: "lightSourceYVal", fmt: (v) => v.toFixed(2) },
-
-    // Waves
-    { id: "chkWavesEnabled", key: "wavesEnabled", type: "bool" },
-    { id: "wavesDisplaceRange", key: "wavesDisplace", type: "float", valId: "wavesDisplaceVal", fmt: (v) => v.toFixed(2) },
-    { id: "wavesFreqRange", key: "wavesFrequency", type: "float", valId: "wavesFreqVal", fmt: (v) => v.toFixed(2) },
-    { id: "wavesSharpRange", key: "wavesSharpness", type: "float", valId: "wavesSharpVal", fmt: (v) => v.toFixed(2) },
-    { id: "wavesPhaseRange", key: "wavesPhase", type: "float", valId: "wavesPhaseVal", fmt: (v) => v.toFixed(2) },
-    { id: "wavesFalloffRange", key: "wavesFalloff", type: "float", valId: "wavesFalloffVal", fmt: (v) => v.toFixed(2) },
-
-    // Pixelate
-    { id: "chkPixelateEnabled", key: "pixelateEnabled", type: "bool" },
-    { id: "pixelateSizeRange", key: "pixelateSize", type: "int", valId: "pixelateSizeVal" },
-
-    // Dither
-    { id: "chkDitherEnabled", key: "ditherEnabled", type: "bool" },
-    { id: "ditherAlgoSelect", key: "ditherAlgo", type: "str" },
-    { id: "ditherMatrixSelect", key: "ditherMatrix", type: "int" },
-    { id: "ditherLevelsRange", key: "ditherLevels", type: "int", valId: "ditherLevelsVal" },
-    { id: "ditherPatRange", key: "ditherPatternSize", type: "int", valId: "ditherPatVal" },
-    { id: "ditherStrengthRange", key: "ditherStrength", type: "float", valId: "ditherStrengthVal", fmt: (v) => v.toFixed(2) },
-    { id: "ditherQuantizeSelect", key: "ditherQuantize", type: "str" },
-
-    // Halftone
-    { id: "chkHalftoneEnabled", key: "halftoneEnabled", type: "bool" },
-    { id: "halftoneStyleSelect", key: "halftoneStyle", type: "str" },
-    { id: "halftoneColorSelect", key: "halftoneColor", type: "str" },
-    { id: "halftoneCellRange", key: "halftoneCellSize", type: "int", valId: "halftoneCellVal" },
-    { id: "halftoneDotRange", key: "halftoneDotScale", type: "float", valId: "halftoneDotVal", fmt: (v) => v.toFixed(2) },
-    { id: "chkHalftoneStagger", key: "halftoneStagger", type: "bool" },
-    { id: "halftonePaperColor", key: "halftonePaperColor", type: "str" },
-
-    // Plaid
-    { id: "chkPlaidEnabled", key: "plaidEnabled", type: "bool" },
-    { id: "plaidColRange", key: "plaidColSize", type: "int", valId: "plaidColVal" },
-    { id: "plaidRowRange", key: "plaidRowSize", type: "int", valId: "plaidRowVal" },
-    { id: "plaidBandRange", key: "plaidBandWidth", type: "float", valId: "plaidBandVal", fmt: (v) => v.toFixed(2) },
-    { id: "plaidAngleRange", key: "plaidAngle", type: "int", valId: "plaidAngleVal", fmt: (v) => v + "°" },
-    { id: "plaidBlendSelect", key: "plaidBlend", type: "str" },
-    { id: "plaidColorSelect", key: "plaidColor", type: "str" },
-
-    // Grain
-    { id: "chkGrainEnabled", key: "grainEnabled", type: "bool" },
-    { id: "grainAmountRange", key: "grainAmount", type: "float", valId: "grainAmountVal", fmt: (v) => v.toFixed(2) },
-    { id: "grainSizeRange", key: "grainSize", type: "float", valId: "grainSizeVal", fmt: (v) => v.toFixed(2) },
-
-    // Grainrad: Custom Ramp & Dither Palette
-    { id: "customRampInput", key: "customRamp", type: "str" },
-    { id: "ditherPaletteSelect", key: "ditherPalette", type: "str" },
-
-    // Grainrad: Preprocessing
-    { id: "grColorModeSelect", key: "grColorMode", type: "str" },
-    { id: "grHueRange", key: "grHue", type: "int", valId: "grHueVal", fmt: (v) => v + "°" },
-    { id: "grGammaRange", key: "grGamma", type: "float", valId: "grGammaVal", fmt: (v) => v.toFixed(2) },
-    { id: "grSharpnessRange", key: "grSharpness", type: "float", valId: "grSharpnessVal", fmt: (v) => v.toFixed(2) },
-
-    // Grainrad: CRT / Scanlines / Phosphor / Glitch / Vignette
-    { id: "chkGrScanlines", key: "grScanlinesEnabled", type: "bool" },
-    { id: "grScanlinesOpacityRange", key: "grScanlinesOpacity", type: "float", valId: "grScanlinesOpacityVal", fmt: (v) => v.toFixed(2) },
-    { id: "grScanlinesSpacingRange", key: "grScanlinesSpacing", type: "int", valId: "grScanlinesSpacingVal", fmt: (v) => v + "px" },
-    { id: "chkGrCrtCurve", key: "grCrtCurveEnabled", type: "bool" },
-    { id: "grCrtCurveRange", key: "grCrtCurveAmount", type: "float", valId: "grCrtCurveVal", fmt: (v) => v.toFixed(2) },
-    { id: "chkGrPhosphor", key: "grPhosphorEnabled", type: "bool" },
-    { id: "grPhosphorColorSelect", key: "grPhosphorColor", type: "str" },
-    { id: "grPhosphorStrengthRange", key: "grPhosphorStrength", type: "float", valId: "grPhosphorStrengthVal", fmt: (v) => v.toFixed(2) },
-    { id: "chkGrGlitch", key: "grGlitchEnabled", type: "bool" },
-    { id: "grGlitchRange", key: "grGlitchAmount", type: "float", valId: "grGlitchVal", fmt: (v) => v.toFixed(2) },
-    { id: "chkGrVignette", key: "grVignetteEnabled", type: "bool" },
-    { id: "grVignetteRange", key: "grVignetteIntensity", type: "float", valId: "grVignetteVal", fmt: (v) => v.toFixed(2) },
-
-    // Grainrad: VHS
-    { id: "chkGrVhs", key: "grVhsEnabled", type: "bool" },
-    { id: "grVhsDistortionRange", key: "grVhsDistortion", type: "float", valId: "grVhsDistortionVal", fmt: (v) => v.toFixed(2) },
-    { id: "grVhsBleedRange", key: "grVhsBleed", type: "float", valId: "grVhsBleedVal", fmt: (v) => v.toFixed(2) },
-    { id: "grVhsNoiseRange", key: "grVhsNoise", type: "float", valId: "grVhsNoiseVal", fmt: (v) => v.toFixed(2) },
-    { id: "grVhsTrackingRange", key: "grVhsTracking", type: "float", valId: "grVhsTrackingVal", fmt: (v) => v.toFixed(2) },
-
-    // Grainrad: Pixel Sort
-    { id: "chkGrPixelSort", key: "grPixelSortEnabled", type: "bool" },
-    { id: "grPixelSortDirSelect", key: "grPixelSortDir", type: "str" },
-    { id: "grPixelSortThreshRange", key: "grPixelSortThreshold", type: "float", valId: "grPixelSortThreshVal", fmt: (v) => v.toFixed(2) },
-    { id: "grPixelSortStrengthRange", key: "grPixelSortStrength", type: "float", valId: "grPixelSortStrengthVal", fmt: (v) => v.toFixed(2) },
-    { id: "chkGrPixelSortReverse", key: "grPixelSortReverse", type: "bool" },
-
-    // Grainrad: Edge Detection
-    { id: "chkGrEdge", key: "grEdgeEnabled", type: "bool" },
-    { id: "grEdgeMethodSelect", key: "grEdgeMethod", type: "str" },
-    { id: "grEdgeColorSelect", key: "grEdgeColor", type: "str" },
-    { id: "grEdgeThreshRange", key: "grEdgeThreshold", type: "float", valId: "grEdgeThreshVal", fmt: (v) => v.toFixed(2) },
-    { id: "grEdgeMixRange", key: "grEdgeMix", type: "float", valId: "grEdgeMixVal", fmt: (v) => v.toFixed(2) },
-
-    // Grainrad: Contour
-    { id: "chkGrContour", key: "grContourEnabled", type: "bool" },
-    { id: "grContourFillSelect", key: "grContourFill", type: "str" },
-    { id: "grContourLevelsRange", key: "grContourLevels", type: "int", valId: "grContourLevelsVal" },
-
-    // Grainrad: Crosshatch
-    { id: "chkGrCrosshatch", key: "grCrosshatchEnabled", type: "bool" },
-    { id: "grCrosshatchSpacingRange", key: "grCrosshatchSpacing", type: "int", valId: "grCrosshatchSpacingVal", fmt: (v) => v + "px" },
-    { id: "grCrosshatchWeightRange", key: "grCrosshatchWeight", type: "float", valId: "grCrosshatchWeightVal", fmt: (v) => v.toFixed(1) },
-
-    // Grainrad: Threshold
-    { id: "chkGrThreshold", key: "grThresholdEnabled", type: "bool" },
-    { id: "grThresholdPointRange", key: "grThresholdPoint", type: "float", valId: "grThresholdPointVal", fmt: (v) => v.toFixed(2) },
-    { id: "grThresholdFg", key: "grThresholdFg", type: "str" },
-    { id: "grThresholdBg", key: "grThresholdBg", type: "str" },
-  ];
-
-  function syncAllInputsFromState() {
-    for (const b of BINDINGS) {
-      const el = $(b.id);
-      if (!el) continue;
-      const v = state[b.key];
-      if (b.type === "bool") el.checked = !!v;
-      else el.value = String(v);
-      if (b.valId) {
-        const valEl = $(b.valId);
-        if (valEl) valEl.textContent = b.fmt ? b.fmt(v) : String(v);
-      }
-    }
-    const customWrap = $("customRampWrap");
-    if (customWrap) customWrap.hidden = state.ramp !== "custom";
-    document.querySelectorAll("#ratioPills .pill").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.ratio === state.aspect);
-    });
-    updateRecipeChips();
-  }
-
-  for (const b of BINDINGS) {
-    const el = $(b.id);
-    if (!el) continue;
-    const evt = b.type === "bool" || el.tagName === "SELECT" ? "change" : "input";
-    el.addEventListener(evt, () => {
-      if (evt === "change") pushHistory();
-      let v;
-      if (b.type === "bool") v = el.checked;
-      else if (b.type === "int") v = parseInt(el.value, 10);
-      else if (b.type === "float") v = parseFloat(el.value);
-      else v = el.value;
-      state[b.key] = v;
-      if (b.valId) {
-        const valEl = $(b.valId);
-        if (valEl) valEl.textContent = b.fmt ? b.fmt(v) : String(v);
-      }
-      if (b.key === "speed" && videoEl) videoEl.playbackRate = v;
-      if (b.key === "ramp") {
-        const customWrap = $("customRampWrap");
-        if (customWrap) customWrap.hidden = v !== "custom";
-      }
-      if (b.resize) updateCanvasDimensions();
-      updateRecipeChips();
-      renderFrame();
-      schedulePersist();
-    });
-    if (evt === "input") {
-      el.addEventListener("change", () => pushHistory());
+  async function copyPresetJson() {
+    const payload = JSON.stringify({ app: "Simon256px ASCII Art", version: 4, settings: state }, null, 2);
+    try {
+      await navigator.clipboard.writeText(payload);
+      showStatus("Preset JSON copied");
+    } catch (_) {
+      downloadBlob(new Blob([payload], { type: "application/json" }), baseName() + "-preset.json");
+      showStatus("Downloaded Preset JSON");
     }
   }
 
-  // Gradient preset selector
-  $("gradPresetSelect").addEventListener("change", (e) => {
-    const colors = GRAD_PRESETS[e.target.value];
-    if (!colors) return;
-    pushHistory();
-    state.gradPreset = e.target.value;
-    state.gradColor1 = colors[0];
-    state.gradColor2 = colors[1];
-    state.gradColor3 = colors[2];
-    state.gradColor4 = colors[3];
-    state.gradEnabled = true;
-    syncAllInputsFromState();
-    renderFrame();
-    schedulePersist();
-  });
-
-  $("btnShufflePattern").addEventListener("click", () => {
-    pushHistory();
-    state.patternSeed = Math.floor(Math.random() * 1000) + 1;
-    state.patternEnabled = true;
-    syncAllInputsFromState();
-    renderFrame();
-    schedulePersist();
-  });
-
-  // Panel tabs
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.tab;
-      document.querySelectorAll(".tab-btn").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-        b.setAttribute("aria-selected", b === btn ? "true" : "false");
-      });
-      document.querySelectorAll(".tab-pane").forEach((p) => {
-        p.classList.toggle("active", p.dataset.pane === target);
-      });
-    });
-  });
-
-  // Aspect ratio pills
-  document.querySelectorAll("#ratioPills .pill").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  async function importPresetJsonFile(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const settings = parsed && parsed.settings ? parsed.settings : parsed;
+      if (!settings || typeof settings !== "object") throw new Error("Invalid JSON");
       pushHistory();
-      state.aspect = btn.dataset.ratio;
+      state = { ...DEFAULTS, ...settings };
       syncAllInputsFromState();
       updateCanvasDimensions();
+      setView("studio");
       renderFrame();
       schedulePersist();
-    });
-  });
-
-  // Pryzm Quick Recipes (Effects Rail)
-  function updateRecipeChips() {
-    const activeMap = {
-      "sc-vermilion": state.asciiEnabled && state.palette === "vermilion-sc",
-      "leo-mint": state.asciiEnabled && state.palette === "leo-mint" && state.asciiStyle === "characters",
-      "leo-rgb": state.asciiEnabled && state.palette === "original-rgb",
-      "vt320-crt": state.grScanlinesEnabled && state.grCrtCurveEnabled,
-      "gameboy-dmg": state.ditherEnabled && state.ditherPalette === "gameboy",
-      "vhs-tape": state.grVhsEnabled,
-      "pixel-sort": state.grPixelSortEnabled,
-      "sobel-edges": state.grEdgeEnabled,
-      "risograph": state.ditherEnabled && state.ditherPalette === "risograph",
-      "fluted-glass": state.glassEnabled && state.glassMode === "fluted",
-      "frosted-optics": state.glassEnabled && state.glassMode === "frosted" && state.opticsEnabled,
-      "bayer-dither": state.ditherEnabled && state.ditherAlgo === "bayer",
-      "halftone-print": state.halftoneEnabled,
-      "neon-plaid": state.plaidEnabled,
-      "caustics-glow": state.lightEnabled && state.lightMode === "caustics",
-      "ripple-waves": state.wavesEnabled,
-      "ascii-blocks": state.asciiEnabled && state.asciiStyle === "blocks",
-      "bento-mask": state.patternEnabled,
-      "film-grain": state.grainEnabled,
-    };
-    document.querySelectorAll("#effectsRail .chip").forEach((chip) => {
-      chip.classList.toggle("active", !!activeMap[chip.dataset.recipe]);
-    });
+      showStatus("Imported preset JSON");
+    } catch (_) {
+      showStatus("Invalid preset JSON");
+    }
   }
 
-  document.querySelectorAll("#effectsRail .chip").forEach((chip) => {
-    chip.addEventListener("click", () => {
-      pushHistory();
-      const r = chip.dataset.recipe;
-      if (r === "sc-vermilion") {
-        state.asciiEnabled = true;
-        state.palette = "vermilion-sc";
-        state.asciiStyle = "characters";
-        state.ramp = "leo-hero";
-        state.bloom = 95;
-        state.grainEnabled = true;
-        state.grainAmount = 0.08;
-      } else if (r === "vt320-crt") {
-        const on = !(state.grScanlinesEnabled && state.grCrtCurveEnabled);
-        state.grScanlinesEnabled = on;
-        state.grScanlinesOpacity = 0.34;
-        state.grScanlinesSpacing = 4;
-        state.grCrtCurveEnabled = on;
-        state.grCrtCurveAmount = 0.22;
-        state.grPhosphorEnabled = on;
-        state.grPhosphorColor = "amber";
-        state.grPhosphorStrength = 0.72;
-        state.grVignetteEnabled = on;
-      } else if (r === "gameboy-dmg") {
-        const on = !(state.ditherEnabled && state.ditherPalette === "gameboy");
-        state.ditherEnabled = on;
-        state.ditherAlgo = "atkinson";
-        state.ditherPalette = on ? "gameboy" : "none";
-        state.ditherPatternSize = 2;
-        state.ditherStrength = 1.0;
-        if (on) state.asciiEnabled = false;
-      } else if (r === "vhs-tape") {
-        state.grVhsEnabled = !state.grVhsEnabled;
-        state.grScanlinesEnabled = state.grVhsEnabled;
-        state.grScanlinesOpacity = 0.22;
-        if (state.grVhsEnabled) state.asciiEnabled = false;
-      } else if (r === "pixel-sort") {
-        state.grPixelSortEnabled = !state.grPixelSortEnabled;
-        state.grPixelSortThreshold = 0.32;
-        state.grPixelSortStrength = 0.85;
-      } else if (r === "sobel-edges") {
-        state.grEdgeEnabled = !state.grEdgeEnabled;
-        state.grEdgeMethod = "sobel";
-        state.grEdgeColor = "accent";
-        state.grEdgeMix = 0.9;
-      } else if (r === "risograph") {
-        const on = !(state.ditherEnabled && state.ditherPalette === "risograph");
-        state.ditherEnabled = on;
-        state.ditherAlgo = "floyd-steinberg";
-        state.ditherPalette = on ? "risograph" : "none";
-        state.ditherPatternSize = 2;
-        state.ditherStrength = 0.95;
-        state.grainEnabled = on;
-        state.grainAmount = 0.14;
-        if (on) state.asciiEnabled = false;
-      } else if (r === "leo-mint") {
-        state.asciiEnabled = true;
-        state.palette = "leo-mint";
-        state.asciiStyle = "characters";
-        state.ramp = "leo-hero";
-        state.bloom = 100;
-      } else if (r === "leo-rgb") {
-        state.asciiEnabled = true;
-        state.palette = "original-rgb";
-        state.asciiStyle = "characters";
-        state.bloom = 105;
-      } else if (r === "fluted-glass") {
-        state.glassEnabled = !(state.glassEnabled && state.glassMode === "fluted");
-        state.glassMode = "fluted";
-        state.glassAmount = 0.6;
-        state.glassStrips = 26;
-      } else if (r === "frosted-optics") {
-        const on = !(state.glassEnabled && state.glassMode === "frosted" && state.opticsEnabled);
-        state.glassEnabled = on;
-        state.glassMode = "frosted";
-        state.glassAmount = 0.55;
-        state.opticsEnabled = on;
-        state.opticsAberration = 0.42;
-      } else if (r === "bayer-dither") {
-        state.ditherEnabled = !state.ditherEnabled;
-        state.ditherAlgo = "bayer";
-        state.ditherMatrix = 4;
-        state.ditherLevels = 4;
-      } else if (r === "halftone-print") {
-        state.halftoneEnabled = !state.halftoneEnabled;
-        if (state.halftoneEnabled) state.asciiEnabled = false;
-      } else if (r === "neon-plaid") {
-        state.plaidEnabled = !state.plaidEnabled;
-        if (state.plaidEnabled) {
-          state.plaidBlend = "screen";
-          state.asciiEnabled = false;
-        }
-      } else if (r === "caustics-glow") {
-        state.lightEnabled = !(state.lightEnabled && state.lightMode === "caustics");
-        state.lightMode = "caustics";
-        state.lightIntensity = 0.65;
-      } else if (r === "ripple-waves") {
-        state.wavesEnabled = !state.wavesEnabled;
-        state.wavesDisplace = 0.5;
-      } else if (r === "ascii-blocks") {
-        state.asciiEnabled = true;
-        state.asciiStyle = state.asciiStyle === "blocks" ? "characters" : "blocks";
-      } else if (r === "bento-mask") {
-        state.patternEnabled = !state.patternEnabled;
-        state.patternLayout = "bento";
-      } else if (r === "film-grain") {
-        state.grainEnabled = !state.grainEnabled;
-        state.grainAmount = 0.14;
-      }
-      syncAllInputsFromState();
-      renderFrame();
-      schedulePersist();
-    });
-  });
-
-  // Pryzm Randomize
-  $("btnRandomize").addEventListener("click", () => {
-    pushHistory();
-    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    state.palette = pick(["leo-mint", "vermilion-sc", "original-rgb", "leo-warm", "cyber-pink", "pryzm-aurora", "mono-white", "gameboy", "pico8", "cyberpunk", "risograph"]);
-    state.asciiStyle = pick(["characters", "characters", "blocks", "dots", "lines", "cross"]);
-    state.asciiEnabled = Math.random() > 0.25;
-    state.glassEnabled = Math.random() > 0.55;
-    state.glassMode = pick(["fluted", "mosaic", "ripple", "frosted"]);
-    state.glassAmount = +(0.35 + Math.random() * 0.45).toFixed(2);
-    state.lightEnabled = Math.random() > 0.5;
-    state.lightMode = pick(["glow", "rays", "iridescence", "caustics"]);
-    state.lightIntensity = +(0.35 + Math.random() * 0.45).toFixed(2);
-    state.opticsEnabled = Math.random() > 0.6;
-    state.opticsAberration = +(0.2 + Math.random() * 0.45).toFixed(2);
-    state.wavesEnabled = Math.random() > 0.7;
-    state.ditherEnabled = Math.random() > 0.72;
-    state.halftoneEnabled = !state.asciiEnabled && Math.random() > 0.6;
-    state.grainEnabled = Math.random() > 0.45;
-    syncAllInputsFromState();
-    renderFrame();
-    schedulePersist();
-    showStatus("Look aléatoire généré");
-  });
-
-  // Header & Empty State buttons
-  $("btnLoadSample").addEventListener("click", () => loadVideoFromUrl("./samples/test.mp4", "test.mp4", false).catch(() => showStatus("Lance start.bat ou glisse un fichier", true)));
-  $("btnLoadSampleEmpty").addEventListener("click", () => loadVideoFromUrl("./samples/test.mp4", "test.mp4", false).catch(() => showStatus("Lance start.bat ou glisse un fichier", true)));
-  $("btnLoadSampleImg").addEventListener("click", () => loadImageFromUrl("./samples/test.png", "test.png", false).catch(() => showStatus("Lance start.bat ou glisse une image", true)));
-  $("btnLoadSampleImgEmpty").addEventListener("click", () => loadImageFromUrl("./samples/test.png", "test.png", false).catch(() => showStatus("Lance start.bat ou glisse une image", true)));
-  $("btnGradientMode").addEventListener("click", startGradientMode);
-  $("btnGradientModeEmpty").addEventListener("click", startGradientMode);
-
-  fileInput.addEventListener("change", (e) => {
-    if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
-    e.target.value = "";
-  });
-
-  // Drag & Drop
-  ["dragenter", "dragover"].forEach((ev) => {
-    dropZone.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dropZone.classList.add("drag-over");
-    });
-  });
-  ["dragleave", "drop"].forEach((ev) => {
-    dropZone.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dropZone.classList.remove("drag-over");
-    });
-  });
-  dropZone.addEventListener("drop", (e) => {
-    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) handleFile(f);
-  });
-
-  // Transport & Toolbar
-  btnPlayPause.addEventListener("click", () => {
-    if (mediaType === "image" || mediaType === "gradient") {
-      setAnimateEffects(!animateEffects);
-    } else {
-      setPlaying(!playing);
-    }
-  });
-  btnAnimate.addEventListener("click", () => setAnimateEffects(!animateEffects));
-  btnUndo.addEventListener("click", undo);
-  btnRedo.addEventListener("click", redo);
-
-  seekBar.addEventListener("input", () => {
-    const ratio = parseInt(seekBar.value, 10) / 1000;
-    if (mediaType === "video" && videoEl && Number.isFinite(videoEl.duration)) {
-      videoEl.currentTime = ratio * videoEl.duration;
-      renderFrame();
-      updateTransportUI();
-    } else if (mediaType === "gif" && gifData) {
-      gifElapsedMs = ratio * gifData.totalMs;
-      renderFrame();
-      updateTransportUI();
-    }
-  });
-
-  $("btnReset").addEventListener("click", () => {
-    pushHistory();
-    state = { ...DEFAULTS };
-    if (mediaType === "gradient") {
-      state.gradEnabled = true;
-      state.mediaEnabled = false;
-      state.gradOpacity = 1.0;
-    }
-    syncAllInputsFromState();
-    updateCanvasDimensions();
-    renderFrame();
-    flushPersistNow();
-    showStatus("Paramètres réinitialisés");
-  });
-
-  // Exports
-  btnExportPng.addEventListener("click", exportPng);
-  btnExportWebm.addEventListener("click", exportWebm);
-  btnExportSvg.addEventListener("click", exportSvg);
-  btnExportTxt.addEventListener("click", exportTxt);
-  btnExportHtml.addEventListener("click", exportHtml);
-
   // ============================================================
-  // MES CRÉATIONS — IndexedDB Gallery, Save / Rename / Reopen
+  // My Work (IndexedDB via WorksStore)
   // ============================================================
-  let modalConfirmHandler = null;
+  let modalMode = "save"; // "save" | "rename"
+  let modalTargetWorkId = null;
 
-  function openWorkModal(kicker, title, initialValue, confirmLabel, onConfirm) {
-    workModalKicker.textContent = kicker;
-    workModalTitle.textContent = title;
-    workModalInput.value = initialValue || "";
-    btnModalConfirm.textContent = confirmLabel || "Enregistrer";
-    modalConfirmHandler = onConfirm;
-    workModal.hidden = false;
-    setTimeout(() => {
-      workModalInput.focus();
-      workModalInput.select();
-    }, 20);
+  function openWorkModal(title, initialValue, mode, targetId = null) {
+    modalMode = mode;
+    modalTargetWorkId = targetId;
+    $("workModalTitle").textContent = title;
+    const inp = $("workTitleInput");
+    inp.value = initialValue || "";
+    $("btnModalSaveCopy").style.display = mode === "save" && activeWorkId ? "" : "none";
+    $("workModal").classList.remove("hidden");
+    setTimeout(() => { inp.focus(); inp.select(); }, 30);
   }
 
   function closeWorkModal() {
-    workModal.hidden = true;
-    modalConfirmHandler = null;
+    $("workModal").classList.add("hidden");
   }
-
-  btnModalCancel.addEventListener("click", closeWorkModal);
-  workModal.addEventListener("click", (e) => {
-    if (e.target === workModal) closeWorkModal();
-  });
-  btnModalConfirm.addEventListener("click", () => {
-    const val = workModalInput.value.trim();
-    const fn = modalConfirmHandler;
-    closeWorkModal();
-    if (fn && val) fn(val);
-  });
-  workModalInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      btnModalConfirm.click();
-    } else if (e.key === "Escape") {
-      closeWorkModal();
-    }
-  });
 
   function buildThumbnailDataUrl() {
-    const maxW = 640;
-    const scale = canvas.width > maxW ? maxW / canvas.width : 1;
-    const tw = Math.max(160, Math.round(canvas.width * scale));
-    const th = Math.max(100, Math.round(canvas.height * scale));
-    const tmp = document.createElement("canvas");
-    tmp.width = tw;
-    tmp.height = th;
-    tmp.getContext("2d").drawImage(canvas, 0, 0, tw, th);
-    return tmp.toDataURL("image/jpeg", 0.86);
+    const tw = 420;
+    const ratio = canvas.width && canvas.height ? canvas.height / canvas.width : 0.625;
+    const th = Math.max(120, Math.round(tw * ratio));
+    const thumb = document.createElement("canvas");
+    thumb.width = tw;
+    thumb.height = th;
+    thumb.getContext("2d").drawImage(canvas, 0, 0, tw, th);
+    return thumb.toDataURL("image/jpeg", 0.82);
   }
 
-  function suggestWorkTitle() {
-    if (activeWorkTitle) return activeWorkTitle;
-    if (mediaName && mediaName !== "pryzm-gradient") {
-      return mediaName.replace(/\.[^.]+$/, "");
+  async function persistWorkToDb(title, asNew = false) {
+    if (!window.WorksStore) {
+      showStatus("Storage unavailable");
+      return;
     }
-    const now = new Date();
-    const hm = String(now.getHours()).padStart(2, "0") + "h" + String(now.getMinutes()).padStart(2, "0");
-    return "Création " + hm;
-  }
-
-  async function persistWorkToDb(title, asNew) {
-    if (!mediaType) {
-      showStatus("Chargez une image, vidéo ou dégradé avant de sauvegarder");
-      return null;
-    }
-    renderFrame();
-    let blobToSave = currentMediaBlob;
-    if (!blobToSave && currentSamplePath) {
-      try {
-        const r = await fetch(currentSamplePath);
-        if (r.ok) blobToSave = await r.blob();
-      } catch (_) {}
-    }
-    const record = await window.WorksStore.saveWork({
-      id: asNew ? undefined : activeWorkId || undefined,
-      title,
-      mediaType,
-      mediaName,
-      mediaBlob: blobToSave || null,
+    const saved = await window.WorksStore.saveWork({
+      id: asNew ? null : activeWorkId,
+      title: title || activeWorkTitle || mediaName || "Untitled look",
+      mediaType: mediaType || "gradient",
+      mediaName: mediaName || "Gradient",
+      mediaBlob: currentMediaBlob || null,
       mediaSamplePath: currentSamplePath || null,
       thumbnailDataUrl: buildThumbnailDataUrl(),
       settings: state,
-      createdAt: asNew ? undefined : activeWorkCreatedAt || undefined,
+      createdAt: asNew ? null : activeWorkCreatedAt,
     });
-    activeWorkId = record.id;
-    activeWorkTitle = record.title;
-    activeWorkCreatedAt = record.createdAt;
-    updateActiveWorkUI();
+    activeWorkId = saved.id;
+    activeWorkTitle = saved.title;
+    activeWorkCreatedAt = saved.createdAt;
     flushPersistNow();
     await updateWorksCountBadge();
-    showStatus("Création sauvegardée · " + record.title);
-    return record;
-  }
-
-  btnSaveWork.addEventListener("click", () => {
-    if (!mediaType) {
-      showStatus("Chargez d'abord un média ou un dégradé");
-      return;
-    }
-    if (activeWorkId && activeWorkTitle) {
-      persistWorkToDb(activeWorkTitle, false).catch((err) => {
-        showStatus("Erreur sauvegarde : " + err.message, true);
-      });
-    } else {
-      openWorkModal("( SAUVEGARDER )", "Sauvegarder la création", suggestWorkTitle(), "Sauvegarder", (title) => {
-        persistWorkToDb(title, false).catch((err) => {
-          showStatus("Erreur sauvegarde : " + err.message, true);
-        });
-      });
-    }
-  });
-
-  btnSaveAsNew.addEventListener("click", () => {
-    if (!mediaType) return;
-    openWorkModal("( NOUVELLE COPIE )", "Enregistrer comme nouvelle création", suggestWorkTitle() + " (copie)", "Enregistrer", (title) => {
-      persistWorkToDb(title, true).catch((err) => {
-        showStatus("Erreur sauvegarde : " + err.message, true);
-      });
-    });
-  });
-
-  function formatShortDate(ts) {
-    try {
-      return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" }).format(new Date(ts));
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function mediaTypeLabel(t) {
-    if (t === "video") return "Vidéo";
-    if (t === "gif") return "GIF";
-    if (t === "gradient") return "Dégradé";
-    return "Image";
+    if (currentView === "my-work") await refreshGallery();
+    showStatus("Saved '" + saved.title + "'");
   }
 
   async function updateWorksCountBadge() {
-    if (!window.WorksStore || !navWorksCount) return;
-    try {
-      const works = await window.WorksStore.listWorks();
-      navWorksCount.textContent = "( " + String(works.length).padStart(2, "0") + " )";
-    } catch (_) {}
+    if (!window.WorksStore) return;
+    const all = await window.WorksStore.listWorks().catch(() => []);
+    const badge = $("worksCountBadge");
+    if (badge) badge.textContent = String(all.length);
   }
 
   async function openSavedWork(work) {
     if (!work) return;
     suppressPersist = true;
-    try {
-      state = { ...DEFAULTS, ...(work.settings || {}) };
-      activeWorkId = work.id;
-      activeWorkTitle = work.title;
-      activeWorkCreatedAt = work.createdAt;
-      syncAllInputsFromState();
+    activeWorkId = work.id;
+    activeWorkTitle = work.title || "Untitled";
+    activeWorkCreatedAt = work.createdAt || null;
+    state = { ...DEFAULTS, ...(work.settings || {}) };
 
+    try {
       if (work.mediaType === "gradient") {
         startGradientMode(true);
       } else if (work.mediaBlob) {
         if (work.mediaType === "gif") {
           const buf = await work.mediaBlob.arrayBuffer();
-          await loadGifFromBuffer(buf, work.mediaName || work.title + ".gif", work.mediaBlob, true);
+          await loadGifFromBuffer(buf, work.mediaName, work.mediaBlob, true);
         } else if (work.mediaType === "video") {
           const url = URL.createObjectURL(work.mediaBlob);
-          await loadVideoFromUrl(url, work.mediaName || work.title + ".mp4", true, work.mediaBlob, true);
+          await loadVideoFromUrl(url, work.mediaName, true, work.mediaBlob, true);
         } else {
           const url = URL.createObjectURL(work.mediaBlob);
-          await loadImageFromUrl(url, work.mediaName || work.title + ".png", true, work.mediaBlob, true);
+          await loadImageFromUrl(url, work.mediaName, true, work.mediaBlob, true);
         }
       } else if (work.mediaSamplePath) {
         if (work.mediaType === "video") {
-          await loadVideoFromUrl(work.mediaSamplePath, work.mediaName || "test.mp4", false, null, true);
+          await loadVideoFromUrl(work.mediaSamplePath, work.mediaName, false, null, true);
         } else {
-          await loadImageFromUrl(work.mediaSamplePath, work.mediaName || "test.png", false, null, true);
+          await loadImageFromUrl(work.mediaSamplePath, work.mediaName, false, null, true);
         }
+      } else {
+        startGradientMode(true);
       }
+    } catch (_) {
+      startGradientMode(true);
+    }
 
-      // Re-apply exact saved settings after media load
-      state = { ...DEFAULTS, ...(work.settings || {}) };
-      syncAllInputsFromState();
-      updateCanvasDimensions();
-      updateActiveWorkUI();
-      setView("studio");
-      renderFrame();
-      showStatus("Création ouverte · " + work.title);
-    } catch (err) {
-      showStatus("Erreur ouverture : " + err.message, true);
-      console.error(err);
-    } finally {
-      suppressPersist = false;
-      flushPersistNow();
+    syncAllInputsFromState();
+    updateCanvasDimensions();
+    setView("studio");
+    renderFrame();
+    suppressPersist = false;
+    flushPersistNow();
+    showStatus("Opened '" + activeWorkTitle + "'");
+  }
+
+  function formatShortDate(ts) {
+    if (!ts) return "";
+    try {
+      return new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ts));
+    } catch (_) {
+      return "";
     }
   }
 
   async function refreshGallery() {
     if (!window.WorksStore) return;
-    const allWorks = await window.WorksStore.listWorks();
-    if (navWorksCount) {
-      navWorksCount.textContent = "( " + String(allWorks.length).padStart(2, "0") + " )";
-    }
-    const filtered = allWorks.filter((w) => {
-      if (galleryFilter === "all") return true;
-      if (galleryFilter === "image") return w.mediaType === "image";
-      if (galleryFilter === "motion") return w.mediaType === "video" || w.mediaType === "gif";
-      if (galleryFilter === "gradient") return w.mediaType === "gradient";
-      return true;
-    });
+    const all = await window.WorksStore.listWorks().catch(() => []);
+    const filtered = galleryFilter === "all" ? all : all.filter((w) => w.mediaType === galleryFilter);
+    const grid = $("worksGrid");
+    const empty = $("worksEmpty");
+    $("myWorkSubtitle").textContent = all.length + " saved creation" + (all.length === 1 ? "" : "s") + " in browser IndexedDB";
+    grid.innerHTML = "";
 
-    worksGrid.innerHTML = "";
-    if (filtered.length === 0) {
-      galleryEmpty.hidden = false;
+    if (!filtered.length) {
+      empty.classList.remove("hidden");
       return;
     }
-    galleryEmpty.hidden = true;
+    empty.classList.add("hidden");
 
     for (const work of filtered) {
-      const card = document.createElement("article");
+      const card = document.createElement("div");
       card.className = "work-card";
-      card.dataset.workId = work.id;
+      card.innerHTML =
+        '<div class="work-thumb">' +
+        (work.thumbnailDataUrl ? '<img src="' + work.thumbnailDataUrl + '" alt="" />' : "") +
+        '<span class="work-type-pill">' + (work.mediaType || "look") + '</span>' +
+        '</div>' +
+        '<div class="work-card-body">' +
+        '<div class="work-card-title" title="' + (work.title || "Untitled").replace(/"/g, "&quot;") + '">' + (work.title || "Untitled") + '</div>' +
+        '<div class="work-card-meta">' + formatShortDate(work.updatedAt || work.createdAt) + '</div>' +
+        '<div class="work-card-actions">' +
+        '<button type="button" class="work-action-btn primary" data-act="open">Open</button>' +
+        '<button type="button" class="work-action-btn" data-act="rename">Rename</button>' +
+        '<button type="button" class="work-action-btn" data-act="dup" title="Duplicate">Copy</button>' +
+        '<button type="button" class="work-action-btn" data-act="json" title="Export settings JSON">JSON</button>' +
+        '<button type="button" class="work-action-btn danger" data-act="del" title="Delete">×</button>' +
+        '</div></div>';
 
-      const img = document.createElement("img");
-      img.className = "work-card-img";
-      img.alt = work.title;
-      img.src = work.thumbnailDataUrl || "";
-      card.appendChild(img);
-
-      const scrim = document.createElement("div");
-      scrim.className = "work-card-scrim";
-      card.appendChild(scrim);
-
-      const top = document.createElement("div");
-      top.className = "work-card-top";
-
-      const leftActions = document.createElement("div");
-      leftActions.className = "work-card-actions";
-
-      const btnDel = document.createElement("button");
-      btnDel.className = "card-icon-btn danger";
-      btnDel.type = "button";
-      btnDel.title = "Supprimer";
-      btnDel.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
-      btnDel.addEventListener("click", async (e) => {
-        e.stopPropagation();
-        await window.WorksStore.deleteWork(work.id);
-        if (activeWorkId === work.id) {
-          activeWorkId = null;
-          activeWorkTitle = "";
-          activeWorkCreatedAt = null;
-          updateActiveWorkUI();
-          flushPersistNow();
-        }
+      card.querySelector('[data-act="open"]').addEventListener("click", () => openSavedWork(work));
+      card.querySelector(".work-thumb").addEventListener("click", () => openSavedWork(work));
+      card.querySelector('[data-act="rename"]').addEventListener("click", () => {
+        openWorkModal("Rename creation", work.title, "rename", work.id);
+      });
+      card.querySelector('[data-act="dup"]').addEventListener("click", async () => {
+        await window.WorksStore.saveWork({ ...work, id: null, title: (work.title || "Untitled") + " (copy)", createdAt: null });
+        await updateWorksCountBadge();
         await refreshGallery();
+        showStatus("Duplicated work");
+      });
+      card.querySelector('[data-act="json"]').addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ app: "Simon256px ASCII Art", title: work.title, settings: work.settings }, null, 2)], { type: "application/json" });
+        downloadBlob(blob, (work.title || "preset").replace(/[^a-zA-Z0-9_-]+/g, "-") + ".json");
+      });
+      card.querySelector('[data-act="del"]').addEventListener("click", async () => {
+        await window.WorksStore.deleteWork(work.id);
+        if (activeWorkId === work.id) { activeWorkId = null; activeWorkTitle = ""; }
+        await updateWorksCountBadge();
+        await refreshGallery();
+        showStatus("Deleted creation");
       });
 
-      const btnRename = document.createElement("button");
-      btnRename.className = "card-icon-btn";
-      btnRename.type = "button";
-      btnRename.title = "Renommer";
-      btnRename.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
-      btnRename.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openWorkModal("( RENOMMER )", "Renommer la création", work.title, "Renommer", async (newTitle) => {
-          await window.WorksStore.renameWork(work.id, newTitle);
-          if (activeWorkId === work.id) {
-            activeWorkTitle = newTitle;
-            updateActiveWorkUI();
-            flushPersistNow();
-          }
-          await refreshGallery();
-        });
-      });
-
-      const btnShare = document.createElement("button");
-      btnShare.className = "card-icon-btn";
-      btnShare.type = "button";
-      btnShare.title = "Exporter les réglages JSON";
-      btnShare.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>';
-      btnShare.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const payload = {
-          app: "Simon256px ASCII Art",
-          title: work.title,
-          mediaType: work.mediaType,
-          updatedAt: work.updatedAt,
-          settings: work.settings,
-        };
-        const slug = (work.title || "creation").toLowerCase().replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
-        downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), (slug || "creation") + "-settings.json");
-      });
-
-      leftActions.appendChild(btnDel);
-      leftActions.appendChild(btnRename);
-      leftActions.appendChild(btnShare);
-
-      const btnOpen = document.createElement("button");
-      btnOpen.className = "card-icon-btn";
-      btnOpen.type = "button";
-      btnOpen.title = "Ouvrir dans le Studio";
-      btnOpen.textContent = "↗";
-      btnOpen.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openSavedWork(work);
-      });
-
-      top.appendChild(leftActions);
-      top.appendChild(btnOpen);
-      card.appendChild(top);
-
-      const footer = document.createElement("div");
-      footer.className = "work-card-footer";
-      const titleEl = document.createElement("div");
-      titleEl.className = "work-card-title";
-      titleEl.textContent = work.title;
-      const metaEl = document.createElement("div");
-      metaEl.className = "work-card-meta";
-      metaEl.textContent = mediaTypeLabel(work.mediaType) + " · " + formatShortDate(work.updatedAt);
-      footer.appendChild(titleEl);
-      footer.appendChild(metaEl);
-      card.appendChild(footer);
-
-      card.addEventListener("click", () => openSavedWork(work));
-      worksGrid.appendChild(card);
+      grid.appendChild(card);
     }
   }
-
-  function setView(view) {
-    currentView = view;
-    const isGallery = view === "gallery";
-    studioView.hidden = isGallery;
-    galleryView.hidden = !isGallery;
-    navStudio.classList.toggle("active", !isGallery);
-    navGallery.classList.toggle("active", isGallery);
-    if (isGallery) {
-      refreshGallery().catch(console.error);
-    }
-  }
-
-  navStudio.addEventListener("click", () => setView("studio"));
-  navGallery.addEventListener("click", () => setView("gallery"));
-  $("brandHome").addEventListener("click", () => setView("studio"));
-  $("btnEmptyGoStudio").addEventListener("click", () => setView("studio"));
-  $("btnNewWork").addEventListener("click", () => {
-    activeWorkId = null;
-    activeWorkTitle = "";
-    activeWorkCreatedAt = null;
-    updateActiveWorkUI();
-    setView("studio");
-    showStatus("Nouveau brouillon prêt");
-  });
-
-  document.querySelectorAll("#galleryFilters .gallery-filter-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      galleryFilter = btn.dataset.filter || "all";
-      document.querySelectorAll("#galleryFilters .gallery-filter-btn").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
-      refreshGallery().catch(console.error);
-    });
-  });
-
-  // Keyboard shortcuts
-  window.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      btnSaveWork.click();
-      return;
-    }
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      if (e.shiftKey) redo();
-      else undo();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
-      e.preventDefault();
-      redo();
-      return;
-    }
-    if (e.code === "Space" && mediaType && currentView === "studio") {
-      e.preventDefault();
-      if (mediaType === "image" || mediaType === "gradient") setAnimateEffects(!animateEffects);
-      else setPlaying(!playing);
-    }
-  });
 
   // ============================================================
-  // INIT — Restore persisted settings across reloads!
+  // Navigation & View Switching
+  // ============================================================
+  function setView(view, navOverride = null) {
+    currentView = view;
+    $("studioCanvasView").classList.toggle("hidden", view !== "studio");
+    $("inspirationView").classList.toggle("hidden", view !== "inspiration");
+    $("myWorkView").classList.toggle("hidden", view !== "my-work");
+
+    const activeNav = navOverride || view;
+    document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.nav === activeNav);
+    });
+
+    if (view === "my-work") {
+      refreshGallery();
+    }
+  }
+
+  function setExportDrawerOpen(open) {
+    exportDrawer.classList.toggle("open", open);
+    $("btnToggleExport").classList.toggle("active", open);
+  }
+
+  // ============================================================
+  // Event Listeners
+  // ============================================================
+  function wireUI() {
+    // Left Nav
+    document.querySelectorAll(".nav-item[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nav = btn.dataset.nav;
+        if (nav === "studio") {
+          setView("studio", "studio");
+        } else if (nav === "ascii-lab") {
+          setView("studio", "ascii-lab");
+          if (!state.asciiEnabled) {
+            pushHistory();
+            state.asciiEnabled = true;
+            syncAllInputsFromState();
+            renderFrame();
+            schedulePersist();
+          }
+          openPropAccordion("ascii", true);
+          openPropAccordion("retro", false);
+          const asciiFx = document.querySelector('.fx-group[data-fx-group="ascii"]');
+          if (asciiFx) asciiFx.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else if (nav === "inspiration") {
+          setView("inspiration", "inspiration");
+        } else if (nav === "my-work") {
+          setView("my-work", "my-work");
+        }
+      });
+    });
+
+    $("btnCollapseNav").addEventListener("click", () => {
+      $("navRail").classList.toggle("collapsed");
+    });
+
+    $("btnInspoBack").addEventListener("click", () => setView("studio", "studio"));
+
+    // Toolbar
+    $("btnRandomize").addEventListener("click", randomizeLook);
+    $("btnReset").addEventListener("click", () => {
+      pushHistory();
+      state = { ...DEFAULTS };
+      if (mediaType === "gradient") {
+        state.gradEnabled = true;
+        state.mediaEnabled = false;
+        state.gradOpacity = 1.0;
+      }
+      syncAllInputsFromState();
+      updateCanvasDimensions();
+      renderFrame();
+      flushPersistNow();
+      showStatus("Settings reset");
+    });
+
+    btnAnimate.addEventListener("click", () => setAnimateEffects(!animateEffects));
+
+    btnSpeedCycle.addEventListener("click", () => {
+      const idx = SPEEDS.findIndex((s) => Math.abs(s - state.speed) < 0.05);
+      state.speed = SPEEDS[(idx + 1) % SPEEDS.length];
+      btnSpeedCycle.textContent = state.speed.toFixed(1) + "×";
+      if (videoEl) videoEl.playbackRate = state.speed;
+      schedulePersist();
+    });
+
+    $("btnAddMedia").addEventListener("click", () => fileInput.click());
+    $("btnEmptyUpload").addEventListener("click", () => fileInput.click());
+    $("btnEmptyGradient").addEventListener("click", () => startGradientMode(false));
+    $("btnClearMedia").addEventListener("click", () => {
+      startGradientMode(false);
+      showStatus("Switched to Gradient mode");
+    });
+
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files[0]) handleFile(fileInput.files[0]);
+      fileInput.value = "";
+    });
+
+    // Quick sample buttons in Props > Image / Media
+    $("btnSampleImage").addEventListener("click", () => {
+      loadImageFromUrl("./samples/test.png", "test.png", false, null, true)
+        .then(() => showStatus("Loaded test image"))
+        .catch(() => showStatus("Sample image missing"));
+    });
+    $("btnSampleVideo").addEventListener("click", () => {
+      loadVideoFromUrl("./samples/test.mp4", "test.mp4", false, null, true)
+        .then(() => showStatus("Loaded test video"))
+        .catch(() => showStatus("Sample video missing"));
+    });
+    $("btnGradientMode").addEventListener("click", () => {
+      startGradientMode(false);
+      showStatus("Gradient mode");
+    });
+
+    // Drag & Drop anywhere on stage
+    ["dragenter", "dragover"].forEach((ev) => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("drag-over");
+      });
+    });
+    ["dragleave", "drop"].forEach((ev) => {
+      dropZone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("drag-over");
+      });
+    });
+    dropZone.addEventListener("drop", (e) => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) handleFile(f);
+    });
+
+    // Aspect ratio buttons (toolbar + export drawer)
+    document.querySelectorAll("[data-aspect]").forEach((btn) => {
+      btn.addEventListener("click", () => setAspect(btn.dataset.aspect));
+    });
+    document.querySelectorAll("[data-export-aspect]").forEach((btn) => {
+      btn.addEventListener("click", () => setAspect(btn.dataset.exportAspect));
+    });
+    $("btnMoreRatios").addEventListener("click", () => setExportDrawerOpen(true));
+
+    // Share / Save / Export
+    $("btnShare").addEventListener("click", copyPresetJson);
+    $("btnSaveWork").addEventListener("click", () => {
+      openWorkModal("Save to My work", activeWorkTitle || mediaName || "Untitled look", "save");
+    });
+    $("btnToggleExport").addEventListener("click", () => {
+      setExportDrawerOpen(!exportDrawer.classList.contains("open"));
+    });
+    $("btnCloseExport").addEventListener("click", () => setExportDrawerOpen(false));
+
+    // Export actions
+    $("btnExportPng").addEventListener("click", exportPng);
+    $("btnExportSvg").addEventListener("click", exportSvg);
+    $("btnCopyAscii").addEventListener("click", copyAsciiText);
+    $("btnExportTxt").addEventListener("click", exportTxt);
+    $("btnExportHtml").addEventListener("click", exportHtml);
+    $("btnExportWebm").addEventListener("click", exportWebm);
+    $("btnCopyJson").addEventListener("click", copyPresetJson);
+    $("btnImportJson").addEventListener("click", () => importJsonInput.click());
+    $("btnImportJsonGallery").addEventListener("click", () => importJsonInput.click());
+    importJsonInput.addEventListener("change", () => {
+      if (importJsonInput.files && importJsonInput.files[0]) importPresetJsonFile(importJsonInput.files[0]);
+      importJsonInput.value = "";
+    });
+
+    // Media bar transport
+    btnPlayPause.addEventListener("click", () => {
+      if (mediaType === "image" || mediaType === "gradient") setAnimateEffects(!animateEffects);
+      else setPlaying(!playing);
+    });
+    seekBar.addEventListener("input", () => {
+      const ratio = parseInt(seekBar.value, 10) / 1000;
+      if (mediaType === "video" && videoEl && Number.isFinite(videoEl.duration)) {
+        videoEl.currentTime = ratio * videoEl.duration;
+        renderFrame();
+        updateTransportUI();
+      } else if (mediaType === "gif" && gifData) {
+        gifElapsedMs = ratio * gifData.totalMs;
+        renderFrame();
+        updateTransportUI();
+      }
+    });
+
+    // Undo / Redo
+    btnUndo.addEventListener("click", undo);
+    btnRedo.addEventListener("click", redo);
+
+    // My Work gallery filters & buttons
+    document.querySelectorAll("#galleryFilters .filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        galleryFilter = pill.dataset.filter;
+        document.querySelectorAll("#galleryFilters .filter-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        refreshGallery();
+      });
+    });
+    $("btnNewWork").addEventListener("click", () => {
+      activeWorkId = null;
+      activeWorkTitle = "";
+      activeWorkCreatedAt = null;
+      setView("studio", "studio");
+    });
+    $("btnEmptySaveNow").addEventListener("click", () => {
+      openWorkModal("Save to My work", mediaName || "Untitled look", "save");
+    });
+
+    // Modal
+    $("btnModalCancel").addEventListener("click", closeWorkModal);
+    $("workModal").addEventListener("click", (e) => { if (e.target === $("workModal")) closeWorkModal(); });
+    $("btnModalConfirm").addEventListener("click", async () => {
+      const title = $("workTitleInput").value.trim() || "Untitled look";
+      closeWorkModal();
+      if (modalMode === "rename" && modalTargetWorkId && window.WorksStore) {
+        await window.WorksStore.renameWork(modalTargetWorkId, title);
+        if (activeWorkId === modalTargetWorkId) activeWorkTitle = title;
+        await refreshGallery();
+        showStatus("Renamed to '" + title + "'");
+      } else {
+        await persistWorkToDb(title, false);
+      }
+    });
+    $("btnModalSaveCopy").addEventListener("click", async () => {
+      const title = $("workTitleInput").value.trim() || "Untitled look";
+      closeWorkModal();
+      await persistWorkToDb(title, true);
+    });
+    $("workTitleInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("btnModalConfirm").click();
+      if (e.key === "Escape") closeWorkModal();
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        openWorkModal("Save to My work", activeWorkTitle || mediaName || "Untitled look", "save");
+      } else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (!typing && (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.shiftKey && e.key.toLowerCase() === "z"))) {
+        e.preventDefault();
+        redo();
+      } else if (e.key === "Escape") {
+        closeWorkModal();
+        setExportDrawerOpen(false);
+      }
+    });
+  }
+
+  // ============================================================
+  // Init
   // ============================================================
   async function initStudio() {
     suppressPersist = true;
+    buildEffectsPanel();
+    buildInspirationGallery();
+    bindAllControls();
+    wireUI();
+
     const persisted = window.WorksStore ? window.WorksStore.loadPersistedSession() : null;
     if (persisted && persisted.state) {
       state = { ...DEFAULTS, ...persisted.state };
@@ -1757,33 +2499,36 @@
     const viewParam = params.get("view");
 
     if (sample === "1" || sample === "video") {
-      await loadVideoFromUrl("./samples/test.mp4", "test.mp4", false, null, true).catch(() => {});
+      await loadVideoFromUrl("./samples/test.mp4", "test.mp4", false, null, true).catch(() => startGradientMode(true));
     } else if (sample === "image") {
-      await loadImageFromUrl("./samples/test.png", "test.png", false, null, true).catch(() => {});
+      await loadImageFromUrl("./samples/test.png", "test.png", false, null, true).catch(() => startGradientMode(true));
     } else if (sample === "gradient") {
       startGradientMode(true);
     } else if (persisted && persisted.activeWorkId && window.WorksStore) {
       const saved = await window.WorksStore.getWork(persisted.activeWorkId).catch(() => null);
       if (saved) {
-        const latestState = { ...state };
-        await openSavedWork({ ...saved, settings: latestState });
+        await openSavedWork({ ...saved, settings: { ...state } });
+      } else {
+        await loadImageFromUrl("./samples/test.png", "test.png", false, null, true).catch(() => startGradientMode(true));
       }
     } else if (persisted && persisted.lastSource) {
       const ls = persisted.lastSource;
-      if (ls.type === "gradient") {
-        startGradientMode(true);
-      } else if (ls.type === "video" && ls.path) {
-        await loadVideoFromUrl(ls.path, ls.name || "test.mp4", false, null, true).catch(() => {});
-      } else if (ls.type === "image" && ls.path) {
-        await loadImageFromUrl(ls.path, ls.name || "test.png", false, null, true).catch(() => {});
-      }
+      if (ls.type === "gradient") startGradientMode(true);
+      else if (ls.type === "video" && ls.path) await loadVideoFromUrl(ls.path, ls.name || "test.mp4", false, null, true).catch(() => startGradientMode(true));
+      else if (ls.type === "image" && ls.path) await loadImageFromUrl(ls.path, ls.name || "test.png", false, null, true).catch(() => startGradientMode(true));
+      else await loadImageFromUrl("./samples/test.png", "test.png", false, null, true).catch(() => startGradientMode(true));
+    } else {
+      // Fresh start: load sample image so stage is immediately alive
+      await loadImageFromUrl("./samples/test.png", "test.png", false, null, true).catch(() => startGradientMode(true));
     }
 
-    if (viewParam === "gallery") {
-      setView("gallery");
+    if (viewParam === "gallery" || viewParam === "my-work") {
+      setView("my-work", "my-work");
+    } else if (viewParam === "inspiration") {
+      setView("inspiration", "inspiration");
     }
+
     suppressPersist = false;
-    updateActiveWorkUI();
   }
 
   initStudio();
