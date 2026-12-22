@@ -1,5 +1,8 @@
 # Simon256px ASCII Art
 
+> **Démo en ligne** : https://simon256px.github.io/simon256px-ascii-art/  
+> **Soutenir le projet** : https://ko-fi.com/simon256px
+
 Studio créatif web + CLI combinant :
 - Le moteur ASCII de **leo-code-art.vercel.app** (IBM Plex Mono Medium, palette Leo Mint 128 niveaux, dither spatial, bloom bicouche).
 - Les couches et effets visuels de **Pryzm** (médias, dégradés animés, masques Bento/Mosaic/Circle, Optics, Glass Distortion, Light, Waves, Pixelate, Halftone, Plaid, Film Grain, ratios, Aléatoire, Undo/Redo).
@@ -28,3 +31,7 @@ Studio créatif web + CLI combinant :
   python ascii_convert.py samples/test.png --out rendu.png --palette leo-mint
   python ascii_convert.py samples/test.mp4 --out rendu.mp4 --palette original-rgb
   ```
+
+## Soutenir
+
+Si cet outil vous est utile, vous pouvez soutenir le projet sur [Ko-fi](https://ko-fi.com/simon256px).
