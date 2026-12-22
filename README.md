@@ -3,7 +3,7 @@
 > **Live Studio**: https://simon256px.github.io/simon256px-ascii-art/  
 > **Support the project**: https://ko-fi.com/simon256px
 
-**256px** is a zero-dependency, real-time creative visual engine that unifies procedural shaders, optical glass refraction, glitch geometry, halftones, error-diffusion dithering, Unicode Braille & ASCII typography, and analog CRT/VHS post-processing inside a single deterministic canvas pipeline (`engine-256px.js`).
+**256px** is a zero-dependency, real-time creative visual engine that unifies procedural shaders, optical glass refraction, glitch geometry, halftones, error-diffusion dithering, Unicode Braille & ASCII typography, and analog CRT/VHS post-processing inside a real-time **WebGL2 (`#version 300 es`) multi-pass ping-pong FBO GPU shader pipeline** (`webgl2-pipeline.js` + `engine-256px.js`, with automatic Canvas 2D fallback).
 
 ## Unified 5-Stage Pipeline
 

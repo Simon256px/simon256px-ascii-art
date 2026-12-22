@@ -465,6 +465,9 @@
 
       this._lastAsciiGrid = null;
       this._frameCounter = 0;
+
+      this._glPipeline = global.WebGL2Pipeline256px ? global.WebGL2Pipeline256px.getShared() : null;
+      this.backend = this._glPipeline && this._glPipeline.ready ? "webgl2" : "canvas2d";
     }
 
     _ensureSize(c, w, h) {
@@ -530,6 +533,38 @@
 
       const ctx = this.ctx;
       const t = (timeSec || 0) * (state.speed || 1);
+
+      // Fast GPU WebGL2 (#version 300 es) multi-pass ping-pong FBO pipeline
+      if (this._glPipeline && this._glPipeline.ready) {
+        const ok = this._glPipeline.renderPipeline(state, mediaEl, t, w, h, {
+          palettes: PALETTES,
+          onCpuPass: (glCanvas, fn) => {
+            ctx.save();
+            ctx.globalCompositeOperation = "source-over";
+            ctx.globalAlpha = 1;
+            ctx.drawImage(glCanvas, 0, 0, w, h);
+            ctx.restore();
+            fn(ctx);
+          },
+          getCpuCanvas: () => this.canvas,
+          runPixelSort: (c2d, cw, ch, cfg) => this._applyPixelSort(c2d, cw, ch, cfg),
+          runDitherCpu: (c2d, cw, ch, cfg) => this._applyDither(c2d, cw, ch, cfg),
+        });
+        if (ok) {
+          this.backend = "webgl2";
+          ctx.save();
+          ctx.globalCompositeOperation = "source-over";
+          ctx.globalAlpha = 1;
+          ctx.drawImage(this._glPipeline.canvas, 0, 0, w, h);
+          ctx.restore();
+          if (!state.ascii || !state.ascii.enabled) {
+            this._lastAsciiGrid = null;
+          }
+          return;
+        }
+      }
+
+      this.backend = "canvas2d";
 
       // Base fill
       ctx.save();

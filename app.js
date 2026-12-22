@@ -306,6 +306,8 @@
     $("#metaActiveModules").textContent =
       activeMods.length ? activeMods.map((m) => m.label.toUpperCase()).join(" · ") : "NONE";
     $("#activeCountLabel").textContent = `${activeMods.length} ON`;
+    const pipeEl = $("#metaPipeline");
+    if (pipeEl) pipeEl.textContent = engine.backend === "webgl2" ? "WEBGL2 GLSL" : "REAL-TIME CANVAS";
 
     const swatches = engine.getActivePaletteSwatches(state);
     const nodes = $$("#paletteSwatches .swatch");
@@ -1258,4 +1260,6 @@
   }
 
   init();
+
+  window.studio256px = { engine, getState: () => state, setState: (s) => { state = s; }, renderNow, updateMetaStrip };
 })();
